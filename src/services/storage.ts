@@ -49,6 +49,14 @@ import * as fsRepertorio from './firestoreRepertorio';
 import * as fsIntegrantes from './firestoreIntegrantes';
 import * as fsHistorico from './firestoreHistorico';
 import * as fsLogs from './firestoreLogs';
+import * as fsLixeira from './firestoreLixeira';
+
+export type TipoApagado = 'musicas' | 'cultos' | 'integrantes';
+export interface ItemLixeira { tipo: TipoApagado; id: string; nome: string; apagadoEm: string; }
+
+/** Filhos apagados na mesma ação do pai têm a marca a poucos segundos dele. */
+const apagadoJunto = (filho: fsLixeira.Apagado, pai: fsLixeira.Apagado) =>
+  Math.abs(Date.parse(filho.Excluido_Em!) - Date.parse(pai.Excluido_Em!)) < 5000;
 
 // Reexportado por compatibilidade — código antigo que ainda importa
 // `generateUUID` de `storage.ts` (em vez de `firestoreUtils.ts`) continua
@@ -574,6 +582,15 @@ class StorageService {
     return newItem;
   }
 
+  /** Status de ensaio do grupo ('' = sem status). */
+  public setRepertorioEnsaio(repertorioId: string, ensaio: NonNullable<RepertorioItem['Ensaio']>) {
+    this.repertorio = this.repertorio.map((r) => (r.ID === repertorioId ? { ...r, Ensaio: ensaio } : r));
+    this.notify();
+    fsRepertorio.updateRepertorioItemFirestore(repertorioId, { Ensaio: ensaio }).catch((err) =>
+      this.falhaAoGravar('[storage] Falha ao salvar status de ensaio:', err)
+    );
+  }
+
   /** Define o tom do culto neste item ('' = voltar ao tom original). */
   public setRepertorioTom(repertorioId: string, tom: string) {
     this.repertorio = this.repertorio.map((r) => (r.ID === repertorioId ? { ...r, Tom_Culto: tom } : r));
@@ -680,6 +697,59 @@ class StorageService {
     this.notify();
     fsHistorico.deleteHistoricoItemFirestore(id).catch((err) => this.falhaAoGravar('[storage] Falha ao excluir execução:', err));
     this.addLog('DELETE_HISTORICO', 'Execução removida');
+  }
+
+  // ==========================================
+  // LIXEIRA
+  // ==========================================
+
+  public async getLixeira(): Promise<ItemLixeira[]> {
+    const tipos: TipoApagado[] = ['musicas', 'cultos', 'integrantes'];
+    const listas = await Promise.all(tipos.map(async (tipo) =>
+      (await fsLixeira.getApagadosFirestore(tipo)).map((d) => ({
+        tipo,
+        id: d.ID,
+        nome: d.Nome || d.Nome_Evento || 'Sem nome',
+        apagadoEm: d.Excluido_Em!
+      }))
+    ));
+    return listas.flat().sort((a, b) => b.apagadoEm.localeCompare(a.apagadoEm));
+  }
+
+  /** Desfaz a exclusão do item e do que foi apagado em cascata junto com ele. */
+  public async restaurar(tipo: TipoApagado, id: string): Promise<void> {
+    const ler = fsLixeira.getApagadosFirestore;
+    const pai = (await ler(tipo)).find((d) => d.ID === id);
+    if (!pai) return;
+    const voltar: [string, string][] = [[tipo, id]];
+
+    if (tipo === 'musicas') {
+      const versoes = (await ler('versoes')).filter((v) => v.ID_Musica === id && apagadoJunto(v, pai));
+      const versaoIds = new Set(versoes.map((v) => v.ID));
+      versoes.forEach((v) => voltar.push(['versoes', v.ID]));
+      for (const colecao of ['notas', 'arquivos']) {
+        (await ler(colecao))
+          .filter((d) => versaoIds.has(d.ID_Versao) && apagadoJunto(d, pai))
+          .forEach((d) => voltar.push([colecao, d.ID]));
+      }
+      // Item de repertório de culto que continua apagado fica na lixeira junto com o culto.
+      const cultosApagados = new Set((await ler('cultos')).map((c) => c.ID));
+      (await ler('repertorio'))
+        .filter((r) => versaoIds.has(r.ID_Versao) && apagadoJunto(r, pai) && !cultosApagados.has(r.ID_Culto))
+        .forEach((r) => voltar.push(['repertorio', r.ID]));
+    }
+
+    if (tipo === 'cultos') {
+      (await ler('repertorio'))
+        .filter((r) => r.ID_Culto === id && apagadoJunto(r, pai))
+        .forEach((r) => voltar.push(['repertorio', r.ID]));
+    }
+
+    // Sem await: offline a gravação fica na fila e a tela já atualiza pelo cache.
+    voltar.forEach(([colecao, docId]) =>
+      fsLixeira.restaurarFirestore(colecao, docId).catch((err) => this.falhaAoGravar('[storage] Falha ao restaurar:', err))
+    );
+    this.addLog('RESTORE', `${tipo}: ${pai.Nome || pai.Nome_Evento || id}`);
   }
 
   // ==========================================

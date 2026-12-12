@@ -74,6 +74,8 @@ export interface RepertorioItem extends Auditavel {
   Observacao_Culto?: string;
   // Tom em que a música foi cantada NESTE culto. Vazio/ausente = tom original da versão.
   Tom_Culto?: string;
+  // Status de ensaio do grupo. Vazio/ausente = sem status.
+  Ensaio?: '' | 'vermelho' | 'amarelo' | 'verde';
 }
 
 export interface Integrante extends Auditavel {

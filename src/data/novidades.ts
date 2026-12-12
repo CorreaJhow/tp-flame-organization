@@ -8,8 +8,20 @@ export interface NovidadeItem {
 }
 
 export const NOVIDADES: { id: string; itens: NovidadeItem[] } = {
-  id: '2026-12-palco-e-offline',
+  id: '2026-12-palco-offline-e-novidades',
   itens: [
+    {
+      titulo: 'Setlist pro WhatsApp',
+      texto: 'Em Cultos, o botão Enviar monta a mensagem com as músicas, os tons e os links.'
+    },
+    {
+      titulo: 'Status de ensaio',
+      texto: 'Marque em cada música do culto se ainda precisa ensaiar, está quase ou já está pronta.'
+    },
+    {
+      titulo: 'Lixeira',
+      texto: 'Apagou sem querer? Em Mais > Painel de Administração dá pra restaurar música, culto ou integrante.'
+    },
     {
       titulo: 'Voltar não sai mais do app',
       texto: 'No Modo Palco, o botão voltar do celular fecha o palco.'

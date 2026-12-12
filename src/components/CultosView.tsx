@@ -17,9 +17,11 @@ import {
   X,
   FileText,
   ExternalLink,
-  AlertTriangle
+  AlertTriangle,
+  Share2
 } from 'lucide-react';
 import { Culto, RepertorioItem, Versao, Musica, ViewTab } from '../types';
+import { mensagemSetlist } from '../utils/mensagemSetlist';
 import { storage } from '../services/storage';
 import { getLastPlayedInfo } from '../utils/songHistory';
 import { sortCultos, normalizarStatus, paraCampoDataHora } from '../utils/cultoOrder';
@@ -211,6 +213,25 @@ export const CultosView: React.FC<CultosViewProps> = ({
     storage.removeSongFromRepertorio(repId);
     showToast('Música removida do repertório', 'info');
     onDataChanged();
+  };
+
+  const handleShare = async () => {
+    if (!currentCulto) return;
+    const texto = mensagemSetlist(currentCulto, repertorio, versoes, musicas, storage.getArquivos());
+    try {
+      if (navigator.share) {
+        await navigator.share({ text: texto });
+        return;
+      }
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return; // fechou o compartilhar
+    }
+    try {
+      await navigator.clipboard.writeText(texto);
+      showToast('Setlist copiado. É só colar no WhatsApp.', 'success');
+    } catch {
+      showToast('Não consegui copiar o setlist neste aparelho.', 'error');
+    }
   };
 
   const handleMove = (index: number, direction: 'up' | 'down') => {
@@ -487,6 +508,17 @@ export const CultosView: React.FC<CultosViewProps> = ({
                 </button>
               )}
 
+              {currentSetlist.length > 0 && (
+                <button
+                  onClick={handleShare}
+                  className="py-1.5 px-3 rounded-xl bg-canvas hover:bg-surface-hover text-fg-soft hover:text-fg text-xs font-bold flex items-center gap-1 border border-line transition-all"
+                  title="Mensagem do repertório para o WhatsApp"
+                >
+                  <Share2 className="w-3.5 h-3.5 text-brand-ink" />
+                  <span>Enviar</span>
+                </button>
+              )}
+
               <button
                 id="add-song-to-setlist-button"
                 onClick={() => { setSongPickerQuery(""); setShowAddSongModal(true); }}
@@ -563,6 +595,20 @@ export const CultosView: React.FC<CultosViewProps> = ({
                               ))}
                             </select>
                           )}
+                          <select
+                            value={rep.Ensaio || ''}
+                            onClick={(e) => e.stopPropagation()}
+                            onChange={(e) => storage.setRepertorioEnsaio(rep.ID, e.target.value as NonNullable<RepertorioItem['Ensaio']>)}
+                            className={`text-[10px] font-bold rounded bg-canvas border border-line px-1 py-0.5 ${
+                              rep.Ensaio === 'verde' ? 'text-emerald-400' : rep.Ensaio === 'amarelo' ? 'text-amber-400' : rep.Ensaio === 'vermelho' ? 'text-red-400' : 'text-fg-muted'
+                            }`}
+                            title="Status de ensaio"
+                          >
+                            <option value="">Ensaio: sem status</option>
+                            <option value="vermelho">Precisa ensaiar</option>
+                            <option value="amarelo">Quase</option>
+                            <option value="verde">Pronta</option>
+                          </select>
                           {versao?.BPM && (
                             <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-canvas text-fg-soft border border-line">
                               {versao.BPM} BPM

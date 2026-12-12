@@ -9,6 +9,7 @@ import {
   UserCircle2
 } from 'lucide-react';
 import { storage } from '../services/storage';
+import { Lixeira } from './Lixeira';
 import { ViewTab } from '../types';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
@@ -152,6 +153,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
           )}
         </section>
       )}
+
+      <Lixeira />
 
       {/* Database Status */}
       <section className="bg-surface border border-line/80 rounded-3xl p-5 shadow-lg space-y-4">
