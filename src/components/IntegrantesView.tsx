@@ -3,6 +3,8 @@ import { Users, Plus, Phone, Mail, X, Trash2, Edit2, Check, ArrowLeft } from 'lu
 import { Integrante, ViewTab } from '../types';
 import { storage } from '../services/storage';
 import { ConfirmModal } from './ConfirmModal';
+import { tonsDoIntegrante } from '../utils/escala';
+import { formatarData } from '../utils/songHistory';
 import { useToast } from '../context/ToastContext';
 
 interface IntegrantesViewProps {
@@ -38,6 +40,8 @@ export const IntegrantesView: React.FC<IntegrantesViewProps> = ({
   const [selectedFuncoes, setSelectedFuncoes] = useState<string[]>(['Vocal Lead']);
   const [email, setEmail] = useState('');
   const [telefone, setTelefone] = useState('');
+  const [indisponivel, setIndisponivel] = useState<string[]>([]);
+  const hoje = new Date().toLocaleDateString('sv-SE'); // AAAA-MM-DD local
 
   const handleOpenAdd = () => {
     setEditingMember(null);
@@ -45,6 +49,7 @@ export const IntegrantesView: React.FC<IntegrantesViewProps> = ({
     setSelectedFuncoes(['Ministro / Vocal']);
     setEmail('');
     setTelefone('');
+    setIndisponivel([]);
     setShowModal(true);
   };
 
@@ -55,6 +60,7 @@ export const IntegrantesView: React.FC<IntegrantesViewProps> = ({
     setSelectedFuncoes(roles.length > 0 ? roles : ['Ministro / Vocal']);
     setEmail(member.Email || '');
     setTelefone(member.Telefone || '');
+    setIndisponivel((member.Indisponivel || []).filter((d) => d >= hoje));
     setShowModal(true);
   };
 
@@ -79,17 +85,19 @@ export const IntegrantesView: React.FC<IntegrantesViewProps> = ({
         Nome: nome.trim(),
         Funcao: funcaoStr,
         Email: email.trim(),
-        Telefone: telefone.trim()
+        Telefone: telefone.trim(),
+        Indisponivel: indisponivel
       });
       showToast('Integrante atualizado com sucesso!', 'success');
     } else {
-      storage.addIntegrante({
+      const novo = storage.addIntegrante({
         Nome: nome.trim(),
         Funcao: funcaoStr,
         Email: email.trim(),
         Telefone: telefone.trim(),
         Ativo: true
       });
+      if (indisponivel.length) storage.updateIntegrante(novo.ID, { Indisponivel: indisponivel });
       showToast('Integrante cadastrado com sucesso!', 'success');
     }
 
@@ -220,6 +228,19 @@ export const IntegrantesView: React.FC<IntegrantesViewProps> = ({
                       <span>{member.Telefone}</span>
                     </div>
                   )}
+                  {member.Indisponivel?.some((d) => d >= hoje) && (
+                    <div>Não pode: {member.Indisponivel.filter((d) => d >= hoje).map((d) => formatarData(`${d}T12:00`)).join(', ')}</div>
+                  )}
+                  {(() => {
+                    const tons = tonsDoIntegrante(member, storage.getCultos(), storage.getRepertorio(), storage.getVersoes(), storage.getMusicas());
+                    if (!tons.length) return null;
+                    return (
+                      <details>
+                        <summary className="cursor-pointer font-bold text-brand-ink">Tons que canta ({tons.length})</summary>
+                        <ul className="pt-1">{tons.map((t) => <li key={t.musica}>{t.musica}: {t.tom}</li>)}</ul>
+                      </details>
+                    );
+                  })()}
                 </div>
               </div>
             );
@@ -309,6 +330,36 @@ export const IntegrantesView: React.FC<IntegrantesViewProps> = ({
                   placeholder="(11) 98765-4321"
                   className="w-full bg-canvas border border-line rounded-xl p-3 text-xs text-fg focus:outline-none"
                 />
+              </div>
+
+              <div>
+                <label htmlFor="dia-fora" className="text-xs font-bold text-fg-soft block mb-1">
+                  Dias em que não pode
+                </label>
+                <input
+                  id="dia-fora"
+                  type="date"
+                  min={hoje}
+                  value=""
+                  onChange={(e) => {
+                    const dia = e.target.value;
+                    if (dia && !indisponivel.includes(dia)) setIndisponivel([...indisponivel, dia].sort());
+                  }}
+                  className="w-full bg-canvas border border-line rounded-xl p-3 text-xs text-fg focus:outline-none"
+                />
+                <div className="flex flex-wrap gap-1.5 mt-2">
+                  {indisponivel.map((d) => (
+                    <button
+                      type="button"
+                      key={d}
+                      onClick={() => setIndisponivel(indisponivel.filter((x) => x !== d))}
+                      aria-label={`Tirar o dia ${formatarData(`${d}T12:00`)}`}
+                      className="px-2 py-1 rounded-lg text-xs font-bold border border-line text-fg-soft flex items-center gap-1"
+                    >
+                      {formatarData(`${d}T12:00`)} <X className="w-3 h-3" />
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <div className="flex justify-end gap-2 pt-2 border-t border-line">

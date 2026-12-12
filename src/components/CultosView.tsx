@@ -28,6 +28,7 @@ import { getLastPlayedInfo } from '../utils/songHistory';
 import { sortCultos, normalizarStatus, paraCampoDataHora } from '../utils/cultoOrder';
 import { matchMusica, sortMusicasAZ } from '../utils/songSearch';
 import { ConfirmModal } from './ConfirmModal';
+import { EscalaCulto } from './EscalaCulto';
 import { useToast } from '../context/ToastContext';
 
 interface CultosViewProps {
@@ -192,6 +193,11 @@ export const CultosView: React.FC<CultosViewProps> = ({
     onDataChanged();
   };
 
+  /** Tom que essa pessoa usou da última vez nesta música ('' se nunca cantou). */
+  const tomDe = (versaoId: string, ministro: string) =>
+    tomPorMinistro(versaoId, cultos, repertorio, versoes)
+      .find((q) => q.ministro.toLowerCase() === ministro.trim().toLowerCase())?.tom || '';
+
   const handleAddSongToSetlist = (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentCulto || !selectedVersaoIdToAdd) return;
@@ -221,7 +227,7 @@ export const CultosView: React.FC<CultosViewProps> = ({
 
   const handleShare = async () => {
     if (!currentCulto) return;
-    const texto = mensagemSetlist(currentCulto, repertorio, versoes, musicas, storage.getArquivos());
+    const texto = mensagemSetlist(currentCulto, repertorio, versoes, musicas, storage.getArquivos(), storage.getIntegrantes());
     try {
       if (navigator.share) {
         await navigator.share({ text: texto });
@@ -489,6 +495,8 @@ export const CultosView: React.FC<CultosViewProps> = ({
                     {currentCulto.Observacoes}
                   </p>
                 )}
+
+                <EscalaCulto culto={currentCulto} onDataChanged={onDataChanged} />
               </div>
             );
           })()}
@@ -937,7 +945,7 @@ export const CultosView: React.FC<CultosViewProps> = ({
                 />
                 <select
                   value={selectedVersaoIdToAdd}
-                  onChange={(e) => { setSelectedVersaoIdToAdd(e.target.value); setTomToAdd(''); }}
+                  onChange={(e) => { setSelectedVersaoIdToAdd(e.target.value); setTomToAdd(tomDe(e.target.value, dirigenteToAdd)); }}
                   className="w-full bg-canvas border border-line rounded-xl p-3 text-xs text-fg focus:outline-none focus:border-brand"
                   required
                 >
@@ -1031,7 +1039,7 @@ export const CultosView: React.FC<CultosViewProps> = ({
                 <input
                   type="text"
                   value={dirigenteToAdd}
-                  onChange={(e) => setDirigenteToAdd(e.target.value)}
+                  onChange={(e) => { setDirigenteToAdd(e.target.value); setTomToAdd(tomDe(selectedVersaoIdToAdd, e.target.value)); }}
                   placeholder="ex: Davi Silva"
                   className="w-full bg-canvas border border-line rounded-xl p-3 text-xs text-fg placeholder-fg-subtle focus:outline-none focus:border-brand"
                 />

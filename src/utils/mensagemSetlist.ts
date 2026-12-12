@@ -1,5 +1,6 @@
-import { Arquivo, Culto, Musica, RepertorioItem, Versao } from '../types';
+import { Arquivo, Culto, Integrante, Musica, RepertorioItem, Versao } from '../types';
 import { formatKeyDisplay } from './chordTransposer';
+import { escalados, naoPode } from './escala';
 
 /** Texto do repertório de um culto, no formato que o WhatsApp entende (*negrito*). */
 export function mensagemSetlist(
@@ -7,7 +8,8 @@ export function mensagemSetlist(
   repertorio: RepertorioItem[],
   versoes: Versao[],
   musicas: Musica[],
-  arquivos: Arquivo[]
+  arquivos: Arquivo[],
+  integrantes: Integrante[] = []
 ): string {
   const data = new Date(culto.Data);
   const quando = isNaN(data.getTime())
@@ -17,6 +19,9 @@ export function mensagemSetlist(
   const linhas = [`*${culto.Nome_Evento}*`];
   if (quando) linhas.push(quando);
   if (culto.Observacoes) linhas.push('', culto.Observacoes);
+
+  const escala = escalados(culto, integrantes);
+  if (escala.length) linhas.push('', '*Escala*', ...escala.map((e) => `${e.funcao}: ${e.integrante.Nome}${naoPode(e.integrante, culto) ? ' (não pode)' : ''}`));
 
   repertorio
     .filter((r) => r.ID_Culto === culto.ID)

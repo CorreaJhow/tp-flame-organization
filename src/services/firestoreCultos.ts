@@ -22,7 +22,7 @@ export async function getCultosFirestore(): Promise<Culto[]> {
     .filter((c) => !c.Excluido_Em);
 }
 
-type CamposEditaveisCulto = Pick<Culto, 'Data' | 'Nome_Evento' | 'Status' | 'Observacoes'>;
+type CamposEditaveisCulto = Pick<Culto, 'Data' | 'Nome_Evento' | 'Status' | 'Observacoes' | 'Escala'>;
 
 export async function addCultoFirestore(input: CamposEditaveisCulto, idPreGerado?: string): Promise<Culto> {
   const id = idPreGerado || generateUUID();

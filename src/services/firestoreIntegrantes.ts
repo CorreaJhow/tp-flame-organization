@@ -26,7 +26,7 @@ export async function getIntegrantesFirestore(): Promise<Integrante[]> {
     .filter((i) => !i.Excluido_Em);
 }
 
-type CamposEditaveisIntegrante = Pick<Integrante, 'Nome' | 'Funcao' | 'Email' | 'Telefone' | 'Ativo'>;
+type CamposEditaveisIntegrante = Pick<Integrante, 'Nome' | 'Funcao' | 'Email' | 'Telefone' | 'Ativo' | 'Indisponivel'>;
 
 export async function addIntegranteFirestore(input: CamposEditaveisIntegrante, idPreGerado?: string): Promise<Integrante> {
   const id = idPreGerado || generateUUID();

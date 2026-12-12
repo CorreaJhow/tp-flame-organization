@@ -13,6 +13,7 @@ import {
   Bug
 } from 'lucide-react';
 import { Culto, Musica, Versao, RepertorioItem, ViewTab } from '../types';
+import { MinhaEscala } from './MinhaEscala';
 
 interface DashboardViewProps {
   upcomingCulto?: Culto;
@@ -22,6 +23,8 @@ interface DashboardViewProps {
   onOpenNewCultoModal: () => void;
   onSelectSong?: (musica: Musica, ctx?: { versaoId: string; tom?: string }) => void;
   onOpenFeedback?: (mode: 'sugestao' | 'bug' | 'musica') => void;
+  meuEmail?: string | null;
+  onDataChanged?: () => void;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
@@ -31,7 +34,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onOpenStageMode,
   onOpenNewCultoModal,
   onSelectSong,
-  onOpenFeedback
+  onOpenFeedback,
+  meuEmail,
+  onDataChanged = () => {}
 }) => {
   const formatDate = (isoStr?: string) => {
     if (!isoStr) return '';
@@ -84,6 +89,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 {formatDate(upcomingCulto.Data)}
               </p>
             </div>
+
+            <MinhaEscala culto={upcomingCulto} meuEmail={meuEmail} onDataChanged={onDataChanged} />
 
             {/* Setlist Summary */}
             <div className="bg-canvas/90 rounded-2xl p-4 border border-line/80 space-y-2.5">

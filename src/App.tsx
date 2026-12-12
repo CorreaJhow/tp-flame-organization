@@ -303,6 +303,8 @@ function AppContent() {
             onOpenNewCultoModal={() => setShowNewCultoModal(true)}
             onSelectSong={(musica, ctx) => { setSelectedSongForDetail(musica); setSongDetailCtx(ctx); }}
             onOpenFeedback={(mode) => setFeedbackMode(mode)}
+            meuEmail={user?.email}
+            onDataChanged={refreshData}
           />
         )}
 

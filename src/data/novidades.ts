@@ -8,8 +8,16 @@ export interface NovidadeItem {
 }
 
 export const NOVIDADES: { id: string; itens: NovidadeItem[] } = {
-  id: '2026-12-dia-a-dia',
+  id: '2026-12-escala',
   itens: [
+    {
+      titulo: 'Escala no app',
+      texto: 'Monte quem toca no cartão do culto. No Início você vê sua função e pode avisar que não vai poder.'
+    },
+    {
+      titulo: 'Tom de cada um e metrônomo',
+      texto: 'Ao escolher o ministro, o tom dele já vem preenchido. No Modo Palco, o botão Som liga o clique no tempo da música.'
+    },
     {
       titulo: 'Capotraste e pedal no Modo Palco',
       texto: 'Escolha o capo para ver as formas dos acordes. Pedal bluetooth rola a letra e passa de música.'

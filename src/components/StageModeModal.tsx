@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { iniciarMetronomo } from '../utils/metronomo';
 import { 
   X, 
   Play, 
@@ -173,11 +174,26 @@ export const StageModeModal: React.FC<StageModeModalProps> = ({
     }
   });
   const [pulsando, setPulsando] = useState(false);
+  const [comSom, setComSom] = useState(false);
+  const audioRef = useRef<AudioContext | null>(null);
 
   const currentRep = setlist[currentIndex];
   const currentVersao = currentRep ? versoes.find((v) => v.ID === currentRep.ID_Versao) : undefined;
   const currentMusica = currentVersao ? musicas.find((m) => m.ID === currentVersao.ID_Musica) : undefined;
   const currentNotas = currentVersao ? notas.filter((n) => n.ID_Versao === currentVersao.ID) : [];
+
+  // O clique desliga ao trocar de música: ninguém quer um clique surpresa no PA.
+  useEffect(() => setComSom(false), [currentVersao?.ID]);
+  useEffect(() => {
+    if (!comSom || !audioRef.current || !currentVersao?.BPM) return;
+    return iniciarMetronomo(audioRef.current, currentVersao.BPM, parseInt(currentVersao.Compasso || '', 10) || 4);
+  }, [comSom, currentVersao?.BPM, currentVersao?.Compasso]);
+  useEffect(() => () => void audioRef.current?.close(), []);
+  const alternarSom = () => {
+    audioRef.current ??= new AudioContext();
+    void audioRef.current.resume();
+    setComSom((s) => !s);
+  };
 
   // Registered vocalists
   const availableVocals = React.useMemo(() => {
@@ -637,7 +653,7 @@ export const StageModeModal: React.FC<StageModeModalProps> = ({
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <div className="bg-canvas border border-line px-2.5 py-1 rounded-xl text-center">
               <span className="text-[12px] text-fg-subtle uppercase font-bold block">Tom</span>
               <span className="text-xs font-black text-amber-400">{currentKeyDisplay}</span>
@@ -665,6 +681,18 @@ export const StageModeModal: React.FC<StageModeModalProps> = ({
                 {currentVersao.BPM ? `${currentVersao.BPM} BPM` : 'BPM —'}
               </span>
             </button>
+
+            {currentVersao.BPM && (
+              <button
+                onClick={alternarSom}
+                aria-pressed={comSom}
+                className="bg-canvas border border-line px-2.5 py-1 rounded-xl text-center aria-pressed:border-brand"
+                title="Ligar ou desligar o clique do metrônomo"
+              >
+                <span className="text-[12px] text-fg-subtle uppercase font-bold block">Som</span>
+                <span className="text-xs font-black text-fg-2">{comSom ? 'Ligado' : 'Mudo'}</span>
+              </button>
+            )}
 
             {currentVersao.Estrutura && (
               <div className="text-[12px] text-fg-soft font-mono bg-canvas px-2.5 py-1 rounded-xl border border-line">

@@ -63,6 +63,8 @@ export interface Culto extends Auditavel {
   Nome_Evento: string; // ex: "Culto de Domingo - Noite", "Flame Night"
   Status: 'Em Preparação' | 'Confirmado' | 'Concluído' | 'Cancelado';
   Observacoes?: string;
+  // Quem toca neste culto. Fica no próprio culto: não precisa de regra nova no Firestore.
+  Escala?: { integranteId: string; funcao: string }[];
 }
 
 export interface RepertorioItem extends Auditavel {
@@ -85,6 +87,8 @@ export interface Integrante extends Auditavel {
   Email: string;
   Telefone?: string;
   Ativo?: boolean;
+  // Dias (AAAA-MM-DD) em que a pessoa não pode.
+  Indisponivel?: string[];
 }
 
 export interface HistoricoItem extends Auditavel {
