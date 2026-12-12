@@ -8,8 +8,20 @@ export interface NovidadeItem {
 }
 
 export const NOVIDADES: { id: string; itens: NovidadeItem[] } = {
-  id: '2026-12-palco-offline-e-novidades',
+  id: '2026-12-dia-a-dia',
   itens: [
+    {
+      titulo: 'Capotraste e pedal no Modo Palco',
+      texto: 'Escolha o capo para ver as formas dos acordes. Pedal bluetooth rola a letra e passa de música.'
+    },
+    {
+      titulo: 'Tempo da música',
+      texto: 'No cadastro, "Bater o tempo" mede o BPM. No Modo Palco, toque em Tempo para ver o pulso.'
+    },
+    {
+      titulo: 'Escolher o repertório',
+      texto: 'A Biblioteca mostra o que está há mais tempo sem tocar, e ao adicionar uma música aparece quem já cantou e em que tom.'
+    },
     {
       titulo: 'Setlist pro WhatsApp',
       texto: 'Em Cultos, o botão Enviar monta a mensagem com as músicas, os tons e os links.'

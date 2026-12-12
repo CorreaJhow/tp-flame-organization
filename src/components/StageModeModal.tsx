@@ -43,6 +43,7 @@ interface StageModeModalProps {
 // própria voz" — sem isso, toda música/todo culto exigia reconfigurar do
 // zero, e quem mais sentia isso era o vocalista.
 const STAGE_PREFS_KEY = 'tp_flame_stage_prefs_v1';
+const CAPO_KEY = 'tp_flame_capo_v1';
 
 interface StagePrefs {
   displayMode: 'cifra' | 'letra' | 'sucinta';
@@ -163,6 +164,16 @@ export const StageModeModal: React.FC<StageModeModalProps> = ({
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
+  // Capotraste por versão, lembrado neste aparelho.
+  const [capos, setCapos] = useState<Record<string, number>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(CAPO_KEY) || '{}');
+    } catch {
+      return {};
+    }
+  });
+  const [pulsando, setPulsando] = useState(false);
+
   const currentRep = setlist[currentIndex];
   const currentVersao = currentRep ? versoes.find((v) => v.ID === currentRep.ID_Versao) : undefined;
   const currentMusica = currentVersao ? musicas.find((m) => m.ID === currentVersao.ID_Musica) : undefined;
@@ -197,6 +208,34 @@ export const StageModeModal: React.FC<StageModeModalProps> = ({
   // Tom salvo para este culto + ajuste manual feito na hora (semitones).
   const totalSemitones = (currentVersao ? keyOffset(currentVersao.Tom, currentRep?.Tom_Culto) : 0) + semitones;
   const currentKeyDisplay = currentVersao ? formatKeyDisplay(currentVersao.Tom, currentVersao.Modo, totalSemitones) : 'C';
+
+  // Capo: o tom que soa é o mesmo; os acordes mostrados são as formas na mão.
+  const capo = (currentVersao && capos[currentVersao.ID]) || 0;
+  const tomDasFormas = currentVersao ? formatKeyDisplay(currentVersao.Tom, currentVersao.Modo, totalSemitones - capo) : '';
+
+  const mudarCapo = (casa: number) => {
+    if (!currentVersao) return;
+    const novo = { ...capos, [currentVersao.ID]: casa };
+    setCapos(novo);
+    try {
+      localStorage.setItem(CAPO_KEY, JSON.stringify(novo));
+    } catch {
+      // Sem persistência neste navegador.
+    }
+  };
+
+  // Pedal bluetooth (manda PageDown/PageUp ou setas): rola a letra; na ponta, muda de música.
+  const virarPagina = (sentido: 1 | -1) => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const naPonta = sentido === 1 ? el.scrollTop + el.clientHeight >= el.scrollHeight - 4 : el.scrollTop <= 4;
+    if (naPonta) {
+      if (sentido === 1) handleNextSong();
+      else handlePrevSong();
+      return;
+    }
+    el.scrollTop += sentido * el.clientHeight * 0.8;
+  };
 
   // Mostra as observações de arranjo sozinho quando a música tem alguma.
   //
@@ -251,11 +290,17 @@ export const StageModeModal: React.FC<StageModeModalProps> = ({
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Don't intercept if user is typing in an input
-      if (['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement)?.tagName)) return;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes((e.target as HTMLElement)?.tagName)) return;
 
       if (e.code === 'Space') {
         e.preventDefault();
         setIsAutoScrolling((prev) => !prev);
+      } else if (e.key === 'PageDown' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        virarPagina(1);
+      } else if (e.key === 'PageUp' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        virarPagina(-1);
       } else if (e.key === 'ArrowRight' || e.key === 'n' || e.key === 'N') {
         handleNextSong();
       } else if (e.key === 'ArrowLeft' || e.key === 'p' || e.key === 'P') {
@@ -533,6 +578,20 @@ export const StageModeModal: React.FC<StageModeModalProps> = ({
               </div>
             )}
 
+            {displayMode === 'cifra' && (
+              <select
+                value={capo}
+                onChange={(e) => mudarCapo(Number(e.target.value))}
+                className="shrink-0 min-h-[40px] rounded-xl bg-canvas border border-line text-xs font-bold text-fg-soft px-2"
+                title="Capotraste"
+              >
+                <option value={0}>Sem capo</option>
+                {[1, 2, 3, 4, 5, 6, 7].map((casa) => (
+                  <option key={casa} value={casa}>Capo {casa}</option>
+                ))}
+              </select>
+            )}
+
             <ThemeToggle className="shrink-0 min-h-[36px]" />
 
             <button
@@ -582,12 +641,30 @@ export const StageModeModal: React.FC<StageModeModalProps> = ({
             <div className="bg-canvas border border-line px-2.5 py-1 rounded-xl text-center">
               <span className="text-[12px] text-fg-subtle uppercase font-bold block">Tom</span>
               <span className="text-xs font-black text-amber-400">{currentKeyDisplay}</span>
+              {capo > 0 && displayMode === 'cifra' && (
+                <span className="text-[11px] font-bold text-fg-muted block">Capo {capo}, formas de {tomDasFormas}</span>
+              )}
             </div>
 
-            <div className="bg-canvas border border-line px-2.5 py-1 rounded-xl text-center">
+            <button
+              onClick={() => setPulsando((p) => !p)}
+              disabled={!currentVersao.BPM}
+              aria-pressed={pulsando}
+              className="bg-canvas border border-line px-2.5 py-1 rounded-xl text-center"
+              title="Ligar ou desligar o pulso do tempo"
+            >
               <span className="text-[12px] text-fg-subtle uppercase font-bold block">Tempo</span>
-              <span className="text-xs font-black text-fg-2">{currentVersao.BPM ? `${currentVersao.BPM} BPM` : 'BPM —'}</span>
-            </div>
+              <span className="text-xs font-black text-fg-2 flex items-center gap-1.5">
+                {pulsando && currentVersao.BPM && (
+                  <span
+                    key={currentVersao.ID}
+                    className="pulso-tempo w-2.5 h-2.5 rounded-full bg-brand"
+                    style={{ animationDuration: `${60 / currentVersao.BPM}s` }}
+                  />
+                )}
+                {currentVersao.BPM ? `${currentVersao.BPM} BPM` : 'BPM —'}
+              </span>
+            </button>
 
             {currentVersao.Estrutura && (
               <div className="text-[12px] text-fg-soft font-mono bg-canvas px-2.5 py-1 rounded-xl border border-line">
@@ -720,7 +797,7 @@ export const StageModeModal: React.FC<StageModeModalProps> = ({
         <div className="w-full bg-canvas border border-line/80 rounded-3xl p-4 sm:p-8 shadow-inner">
           <ChordViewer 
             text={currentDisplayText} 
-            semitones={totalSemitones} flats={usaBemol(currentVersao.Tom, currentVersao.Modo, totalSemitones)}
+            semitones={totalSemitones - capo} flats={usaBemol(currentVersao.Tom, currentVersao.Modo, totalSemitones - capo)}
             displayMode={displayMode}
             fontSizeStep={fontSizeStep}
             focusVoice={focusVoice}

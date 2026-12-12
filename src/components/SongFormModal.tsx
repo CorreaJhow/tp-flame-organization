@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { bpmDosToques } from '../utils/tempo';
 import { X, Music2, Edit3, Mic, Sparkles } from 'lucide-react';
 import { ALL_KEYS } from '../utils/chordTransposer';
 import { Musica, Versao } from '../types';
@@ -29,6 +30,13 @@ export const SongFormModal: React.FC<SongFormModalProps> = ({
   const [tom, setTom] = useState('E');
   const [modo, setModo] = useState<'Maior' | 'Menor'>('Maior');
   const [bpm, setBpm] = useState<string>('');
+  const toques = useRef<number[]>([]);
+
+  const baterTempo = () => {
+    toques.current = [...toques.current, performance.now()].slice(-16);
+    const medido = bpmDosToques(toques.current);
+    if (medido) setBpm(String(medido));
+  };
   const [compasso, setCompasso] = useState<string>('4/4');
   const [estrutura, setEstrutura] = useState('INTRO - V1 - REFRÃO - V2 - REFRÃO - PONTE - OUTRO');
   const [letra, setLetra] = useState('');
@@ -298,6 +306,7 @@ export const SongFormModal: React.FC<SongFormModalProps> = ({
               <label className="text-xs font-bold text-fg-soft block mb-1">
                 BPM (Andamento)
               </label>
+              <div className="flex gap-2">
               <input
                 type="number"
                 value={bpm}
@@ -305,8 +314,17 @@ export const SongFormModal: React.FC<SongFormModalProps> = ({
                 placeholder="ex: 128"
                 min="30"
                 max="300"
-                className="w-full bg-canvas border border-line rounded-xl p-2.5 text-xs text-fg placeholder-fg-subtle focus:outline-none focus:border-brand font-bold"
+                className="w-full min-w-0 bg-canvas border border-line rounded-xl p-2.5 text-xs text-fg placeholder-fg-subtle focus:outline-none focus:border-brand font-bold"
               />
+              <button
+                type="button"
+                onClick={baterTempo}
+                className="shrink-0 rounded-xl bg-surface-hover border border-line-strong px-3 text-[11px] font-bold text-fg active:scale-95"
+                title="Toque no ritmo da música, umas 4 vezes ou mais"
+              >
+                Bater o tempo
+              </button>
+              </div>
             </div>
 
             <div>

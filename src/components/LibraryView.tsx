@@ -4,6 +4,8 @@ import { Search, Plus, Music2, Filter, Layers, FileText, ChevronRight } from 'lu
 import { Musica, Versao, Arquivo, Nota } from '../types';
 import { formatKeyDisplay } from '../utils/chordTransposer';
 import { matchMusica, sortMusicasAZ } from '../utils/songSearch';
+import { getLastPlayedInfo, LastPlayedInfo } from '../utils/songHistory';
+import { storage } from '../services/storage';
 
 interface LibraryViewProps {
   musicas: Musica[];
@@ -24,6 +26,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('Todas');
   const [selectedKey, setSelectedKey] = useState<string>('Todos');
+  const [porTempoSemTocar, setPorTempoSemTocar] = useState(false);
 
   const categories = ['Todas', 'Adoração', 'Celebração', 'Oferta', 'Ceia', 'Avulsa'];
   // Só os tons que existem no acervo (inclui D#, G#, etc.).
@@ -53,8 +56,22 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       if (m.trecho) trechos.set(musica.ID, m.trecho);
       return true;
     });
-    return { lista, trechos };
-  }, [musicas, versoes, searchQuery, selectedCategory, selectedKey]);
+
+    const ultimas = new Map<string, LastPlayedInfo>();
+    if (porTempoSemTocar) {
+      const cultos = storage.getCultos();
+      const repertorio = storage.getRepertorio();
+      const historico = storage.getHistorico();
+      lista.forEach((musica) => {
+        const versao = versoes.find((v) => v.ID_Musica === musica.ID);
+        if (versao) ultimas.set(musica.ID, getLastPlayedInfo(versao.ID, cultos, repertorio, historico, versoes));
+      });
+      // Nunca tocada primeiro, depois a tocada há mais tempo. O A–Z desempata.
+      const dias = (id: string) => ultimas.get(id)?.daysAgo ?? Infinity;
+      lista.sort((a, b) => (dias(a.ID) === dias(b.ID) ? 0 : dias(b.ID) - dias(a.ID)));
+    }
+    return { lista, trechos, ultimas };
+  }, [musicas, versoes, searchQuery, selectedCategory, selectedKey, porTempoSemTocar]);
 
   return (
     <div className="space-y-4 pb-24">
@@ -164,6 +181,16 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         ))}
       </div>
 
+      <button
+        onClick={() => setPorTempoSemTocar((v) => !v)}
+        aria-pressed={porTempoSemTocar}
+        className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border transition-all ${
+          porTempoSemTocar ? 'bg-brand text-slate-950 border-brand font-black' : 'bg-surface text-fg-muted border-line hover:text-fg'
+        }`}
+      >
+        Há mais tempo sem tocar
+      </button>
+
       {/* Songs List */}
       <div className="space-y-2.5 pt-1">
         {filteredMusicas.lista.length === 0 ? (
@@ -217,6 +244,12 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   {filteredMusicas.trechos.get(musica.ID) && (
                     <p className="text-[11px] text-brand-ink/90 italic truncate mt-0.5">
                       Na letra: {filteredMusicas.trechos.get(musica.ID)}
+                    </p>
+                  )}
+
+                  {porTempoSemTocar && (
+                    <p className="text-[11px] text-brand-ink font-medium truncate mt-0.5">
+                      {filteredMusicas.ultimas.get(musica.ID)?.formattedBadge ?? 'Nunca Tocada'}
                     </p>
                   )}
 

@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { Culto, RepertorioItem, Versao, Musica, ViewTab } from '../types';
 import { mensagemSetlist } from '../utils/mensagemSetlist';
+import { tomPorMinistro } from '../utils/tomPorMinistro';
 import { storage } from '../services/storage';
 import { getLastPlayedInfo } from '../utils/songHistory';
 import { sortCultos, normalizarStatus, paraCampoDataHora } from '../utils/cultoOrder';
@@ -71,6 +72,7 @@ export const CultosView: React.FC<CultosViewProps> = ({
   const [selectedVersaoIdToAdd, setSelectedVersaoIdToAdd] = useState('');
   const [dirigenteToAdd, setDirigenteToAdd] = useState('');
   const [obsToAdd, setObsToAdd] = useState('');
+  const [tomToAdd, setTomToAdd] = useState('');
   const [songPickerQuery, setSongPickerQuery] = useState('');
 
   // Edit culto modal state
@@ -194,12 +196,14 @@ export const CultosView: React.FC<CultosViewProps> = ({
     e.preventDefault();
     if (!currentCulto || !selectedVersaoIdToAdd) return;
 
-    storage.addSongToRepertorio(
+    const item = storage.addSongToRepertorio(
       currentCulto.ID,
       selectedVersaoIdToAdd,
       dirigenteToAdd.trim(),
       obsToAdd.trim()
     );
+    if (tomToAdd) storage.setRepertorioTom(item.ID, tomToAdd);
+    setTomToAdd('');
 
     setSelectedVersaoIdToAdd('');
     setDirigenteToAdd('');
@@ -912,7 +916,7 @@ export const CultosView: React.FC<CultosViewProps> = ({
                 Adicionar Música ao Repertório
               </h3>
               <button
-                onClick={() => setShowAddSongModal(false)}
+                onClick={() => { setTomToAdd(''); setShowAddSongModal(false); }}
                 className="text-fg-muted hover:text-fg"
               >
                 <X className="w-4 h-4" />
@@ -933,7 +937,7 @@ export const CultosView: React.FC<CultosViewProps> = ({
                 />
                 <select
                   value={selectedVersaoIdToAdd}
-                  onChange={(e) => setSelectedVersaoIdToAdd(e.target.value)}
+                  onChange={(e) => { setSelectedVersaoIdToAdd(e.target.value); setTomToAdd(''); }}
                   className="w-full bg-canvas border border-line rounded-xl p-3 text-xs text-fg focus:outline-none focus:border-brand"
                   required
                 >
@@ -993,6 +997,29 @@ export const CultosView: React.FC<CultosViewProps> = ({
                         )}
                       </div>
                     </div>
+                  </div>
+                );
+              })()}
+
+              {selectedVersaoIdToAdd && (() => {
+                const quemCantou = tomPorMinistro(selectedVersaoIdToAdd, cultos, repertorio, versoes);
+                if (quemCantou.length === 0) return null;
+                return (
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-fg-muted">
+                    <span className="font-bold">Já cantaram:</span>
+                    {quemCantou.map((q) => (
+                      <button
+                        key={q.ministro}
+                        type="button"
+                        onClick={() => { setDirigenteToAdd(q.ministro); setTomToAdd(q.tom); }}
+                        aria-pressed={dirigenteToAdd === q.ministro && tomToAdd === q.tom}
+                        className="rounded-lg border border-line bg-canvas px-2 py-1 font-bold text-fg-soft aria-pressed:border-brand aria-pressed:text-brand-ink"
+                        title={`Última vez em ${q.data}`}
+                      >
+                        {q.ministro} em {q.tomFormatado}
+                      </button>
+                    ))}
+                    {tomToAdd && <span className="w-full">Vai entrar no culto em {tomToAdd}.</span>}
                   </div>
                 );
               })()}
