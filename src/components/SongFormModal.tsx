@@ -28,7 +28,7 @@ export const SongFormModal: React.FC<SongFormModalProps> = ({
   const [nomeVersao, setNomeVersao] = useState('Versão Principal');
   const [tom, setTom] = useState('E');
   const [modo, setModo] = useState<'Maior' | 'Menor'>('Maior');
-  const [bpm, setBpm] = useState<string>('120');
+  const [bpm, setBpm] = useState<string>('');
   const [compasso, setCompasso] = useState<string>('4/4');
   const [estrutura, setEstrutura] = useState('INTRO - V1 - REFRÃO - V2 - REFRÃO - PONTE - OUTRO');
   const [letra, setLetra] = useState('');
@@ -50,7 +50,8 @@ export const SongFormModal: React.FC<SongFormModalProps> = ({
       setLetra(versaoToEdit.Letra || '');
       setObs(versaoToEdit.Obs || '');
     }
-  }, [musicaToEdit, versaoToEdit]);
+    // Só pelo ID: cada atualização ao vivo cria objetos novos e apagaria o que está sendo digitado.
+  }, [musicaToEdit?.ID, versaoToEdit?.ID]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -91,7 +92,7 @@ export const SongFormModal: React.FC<SongFormModalProps> = ({
           Modo: modo,
           BPM: numericBpm,
           Compasso: compasso,
-          Letra: letra.trim() || '[INTRO]\n[E] [B] [C#m] [A]',
+          Letra: letra.trim(),
           Estrutura: estrutura.trim(),
           Obs: obs.trim()
         }

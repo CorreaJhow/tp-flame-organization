@@ -123,35 +123,6 @@ describe('Feedbacks (aba própria, além dos 50 logs em memória)', () => {
   });
 });
 
-describe('2. Admin (senha local do painel)', () => {
-  beforeEach(() => {
-    localStorage.clear();
-    sessionStorage.clear();
-  });
-
-  it('2.1 Senha padrão é "admin" até ser trocada', () => {
-    expect(storage.loginAdmin('admin')).toBe(true);
-    expect(storage.isAdminLoggedIn()).toBe(true);
-  });
-
-  it('2.2 Senha errada não loga', () => {
-    expect(storage.loginAdmin('errada')).toBe(false);
-    expect(storage.isAdminLoggedIn()).toBe(false);
-  });
-
-  it('2.3 Trocar a senha exige a nova senha, não mais a antiga', () => {
-    storage.setAdminPassword('nova123');
-    expect(storage.loginAdmin('admin')).toBe(false);
-    expect(storage.loginAdmin('nova123')).toBe(true);
-  });
-
-  it('2.4 Logout derruba a sessão', () => {
-    storage.loginAdmin('admin');
-    storage.logoutAdmin();
-    expect(storage.isAdminLoggedIn()).toBe(false);
-  });
-});
-
 /**
  * O motor de sincronização mudou de arquitetura (Fase 4): não existe mais
  * fila manual, tombstone nem merge de três vias — o Firestore resolve isso
@@ -230,7 +201,7 @@ describe('3. Cache local otimista (contrato que a UI depende)', () => {
       [{ Instrumento: 'Baixo', Observacao: 'nota de teste' }],
       [{ Tipo: 'Cifra', URL: 'https://exemplo.com' }]
     );
-    const culto = storage.addCulto({ Data: '2026-09-10T19:00', Nome_Evento: 'Culto Teste', Status: 'Agendado' });
+    const culto = storage.addCulto({ Data: '2026-09-10T19:00', Nome_Evento: 'Culto Teste', Status: 'Em Preparação' });
     const item = storage.addSongToRepertorio(culto.ID, versao.ID);
 
     storage.deleteMusica(musica.ID);
@@ -255,7 +226,7 @@ describe('3. Cache local otimista (contrato que a UI depende)', () => {
       { Nome: 'Musica X', Artista: 'Banda', Categoria: 'Adoração' },
       { Nome_Versao: 'V1', Tom: 'C', Letra: '', Estrutura: '', Obs: '' }
     );
-    const culto = storage.addCulto({ Data: '2026-09-11T19:00', Nome_Evento: 'Culto a Excluir', Status: 'Agendado' });
+    const culto = storage.addCulto({ Data: '2026-09-11T19:00', Nome_Evento: 'Culto a Excluir', Status: 'Em Preparação' });
     const item = storage.addSongToRepertorio(culto.ID, versao.ID);
 
     storage.deleteCulto(culto.ID);

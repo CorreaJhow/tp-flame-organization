@@ -17,6 +17,9 @@ export function formatarData(data: string): string {
   return new Date(data).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
+/** Data só-dia é local: `new Date('2026-08-02')` seria UTC e cairia no dia anterior. */
+const tempoDe = (data: string) => new Date(/^\d{4}-\d{2}-\d{2}$/.test(data) ? `${data}T00:00` : data).getTime();
+
 export interface Execucao {
   key: string;
   data: string; // Data_Execucao / Data do culto, como gravada
@@ -63,9 +66,9 @@ export function getExecucoes(
   for (const entry of repertorio.filter((r) => ids.has(r.ID_Versao))) {
     const culto = cultos.find((c) => c.ID === entry.ID_Culto);
     if (!culto || !culto.Data || culto.Status === 'Cancelado') continue;
-    const ts = new Date(culto.Data).getTime();
-    // Só cultos até hoje (ou amanhã, por causa do fuso).
-    if (isNaN(ts) || ts > now.getTime() + 86400000) continue;
+    const ts = tempoDe(culto.Data);
+    // Só o que já aconteceu: o culto sendo preparado não conta como "tocada".
+    if (isNaN(ts) || ts > now.getTime()) continue;
     cultosComRepertorio.add(culto.ID);
     montar(
       { key: `r:${entry.ID}`, data: culto.Data, timestamp: ts, evento: culto.Nome_Evento, obs: entry.Observacao_Culto, cultoId: culto.ID },
@@ -76,7 +79,7 @@ export function getExecucoes(
 
   for (const h of historico.filter((x) => ids.has(x.ID_Versao) && !x.Excluido_Em)) {
     if (h.ID_Culto && cultosComRepertorio.has(h.ID_Culto)) continue;
-    const ts = new Date(h.Data_Execucao).getTime();
+    const ts = tempoDe(h.Data_Execucao);
     if (isNaN(ts)) continue;
     const culto = h.ID_Culto ? cultos.find((c) => c.ID === h.ID_Culto) : undefined;
     if (culto?.Status === 'Cancelado') continue;

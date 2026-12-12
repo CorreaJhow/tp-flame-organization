@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { ALL_KEYS } from '../utils/chordTransposer';
 import { Search, Plus, Music2, Filter, Layers, FileText, ChevronRight } from 'lucide-react';
 import { Musica, Versao, Arquivo, Nota } from '../types';
 import { formatKeyDisplay } from '../utils/chordTransposer';
@@ -9,7 +10,7 @@ interface LibraryViewProps {
   versoes: Versao[];
   arquivos: Arquivo[];
   notas: Nota[];
-  onSelectSong: (musica: Musica) => void;
+  onSelectSong: (musica: Musica, ctx?: { versaoId: string; tom?: string }) => void;
   onOpenNewSongModal: () => void;
 }
 
@@ -25,7 +26,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const [selectedKey, setSelectedKey] = useState<string>('Todos');
 
   const categories = ['Todas', 'Adoração', 'Celebração', 'Oferta', 'Ceia', 'Avulsa'];
-  const availableKeys = ['Todos', 'C', 'C#', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+  // Só os tons que existem no acervo (inclui D#, G#, etc.).
+  const availableKeys = ['Todos', ...ALL_KEYS.filter((k) => versoes.some((v) => v.Tom === k))];
 
   // Filter songs based on search, category, and key
   // Cada item traz o trecho da letra quando o termo só foi achado nela.

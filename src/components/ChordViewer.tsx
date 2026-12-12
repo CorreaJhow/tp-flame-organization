@@ -8,6 +8,7 @@ import { Mic, Users } from 'lucide-react';
 interface ChordViewerProps {
   text?: string | null | any;
   semitones?: number;
+  flats?: boolean; // grafia do tom de destino (ver usaBemol)
   displayMode?: 'cifra' | 'letra' | 'sucinta';
   fontSizeStep?: number; // e.g. -1, 0, 1, 2, 3
   focusVoice?: string | null; // e.g. 'Larissa', 'Bianca', 'Leticia', 'Jhow', or null
@@ -28,6 +29,7 @@ const SECTION_KEYWORDS = [
 export const ChordViewer: React.FC<ChordViewerProps> = ({
   text,
   semitones = 0,
+  flats,
   displayMode = 'cifra',
   fontSizeStep = 0,
   focusVoice = null,
@@ -189,6 +191,17 @@ export const ChordViewer: React.FC<ChordViewerProps> = ({
       );
     }
 
+    // Barra lateral da voz. Vale pra linha de acordes e pra de letra, senão a coluna desalinha.
+    let vocalLineStyle = 'my-0.5';
+    if (vocalConfigs.length > 0 && showVocalHighlights) {
+      if (vocalConfigs.length === 1) {
+        vocalLineStyle = `${vocalConfigs[0].lineBorder} border-l-2 pl-2.5 my-1.5 rounded-r-lg ${isFocused && focusVoice ? `${vocalConfigs[0].activeBg} py-1.5 pr-2` : ''}`;
+      } else {
+        // Multi-singer / Duet border
+        vocalLineStyle = `border-l-4 border-amber-400/90 pl-2.5 my-1.5 rounded-r-lg bg-gradient-to-r from-amber-950/20 via-pink-950/10 to-transparent ${isFocused && focusVoice ? 'py-1.5 pr-2 ring-1 ring-amber-400/30' : ''}`;
+      }
+    }
+
     // 4. Check if the entire line is a Cifra line (mostly chords separated by spaces e.g. C   G/B   Am7   F)
     // Linha só de acordes entre colchetes, como [Dm] [C] [A#]: sem letra para mostrar
     if (kind === 'bracketChords' && isLetraMode) {
@@ -204,6 +217,7 @@ export const ChordViewer: React.FC<ChordViewerProps> = ({
       // Split preserving spaces to maintain tab alignment above lyrics
       const elements: React.ReactNode[] = [];
       let keyCounter = 0;
+      let sobra = 0; // quanto o acorde transposto ficou maior/menor que o original
 
       const wordSpaceRegex = /(\S+|\s+)/g;
       let match;
@@ -212,11 +226,13 @@ export const ChordViewer: React.FC<ChordViewerProps> = ({
         const token = match[0];
         if (/\S/.test(token)) {
           if (CHORD_REGEX.test(token)) {
-            const transposed = transposeChord(token, semitones);
+            const transposed = transposeChord(token, semitones, flats);
+            sobra += transposed.length - token.length;
+            // Sem margem, padding nem outro tamanho de fonte: a coluna tem que bater com a letra.
             elements.push(
               <span
                 key={keyCounter++}
-                className="inline-block font-black text-brand-ink bg-brand/15 border border-brand/50 px-1.5 py-0.5 rounded-md mx-0.5 text-xs sm:text-sm tracking-wider shadow-sm ring-1 ring-brand/20"
+                className="font-black text-brand-ink bg-brand/15 rounded ring-1 ring-brand/40"
               >
                 {transposed}
               </span>
@@ -225,16 +241,18 @@ export const ChordViewer: React.FC<ChordViewerProps> = ({
             elements.push(<span key={keyCounter++}>{token}</span>);
           }
         } else {
+          const largura = Math.max(1, token.length - sobra);
+          sobra -= token.length - largura;
           elements.push(
             <span key={keyCounter++} className="whitespace-pre">
-              {token}
+              {' '.repeat(largura)}
             </span>
           );
         }
       }
 
       return (
-        <div key={lineIndex} className={`my-1 font-mono leading-relaxed ${fontClass} ${isDimmed ? 'opacity-30' : 'opacity-100'}`}>
+        <div key={lineIndex} className={`${vocalLineStyle} font-mono leading-relaxed whitespace-pre-wrap ${fontClass} ${isDimmed ? 'opacity-30' : 'opacity-100'}`}>
           {elements}
         </div>
       );
@@ -258,22 +276,11 @@ export const ChordViewer: React.FC<ChordViewerProps> = ({
       </span>
     ) : null;
 
-    // Line side border style (dual colored border or single border)
-    let vocalLineStyle = 'my-0.5';
-    if (vocalConfigs.length > 0 && showVocalHighlights) {
-      if (vocalConfigs.length === 1) {
-        vocalLineStyle = `${vocalConfigs[0].lineBorder} border-l-2 pl-2.5 my-1.5 rounded-r-lg ${isFocused && focusVoice ? `${vocalConfigs[0].activeBg} py-1.5 pr-2` : ''}`;
-      } else {
-        // Multi-singer / Duet border
-        vocalLineStyle = `border-l-4 border-amber-400/90 pl-2.5 my-1.5 rounded-r-lg bg-gradient-to-r from-amber-950/20 via-pink-950/10 to-transparent ${isFocused && focusVoice ? 'py-1.5 pr-2 ring-1 ring-amber-400/30' : ''}`;
-      }
-    }
-
     return (
       <div
         key={lineIndex}
         className={`leading-relaxed transition-all ${vocalLineStyle} ${fontClass} ${
-          isLetraMode ? 'font-sans text-fg-2 font-medium' : 'font-mono'
+          isLetraMode ? 'font-sans text-fg-2 font-medium' : 'font-mono whitespace-pre-wrap'
         } ${isDimmed ? 'opacity-30' : 'opacity-100'}`}
       >
         {vocalBadges}
@@ -304,7 +311,7 @@ export const ChordViewer: React.FC<ChordViewerProps> = ({
             }
 
             // Otherwise, it's a bracketed Chord e.g. [G/B]
-            const transposed = transposeChord(inner, semitones);
+            const transposed = transposeChord(inner, semitones, flats);
             return (
               <span
                 key={pIdx}

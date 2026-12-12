@@ -32,7 +32,7 @@ O **TP Flame** foi construído para resolver os principais desafios enfrentados 
 ### **Backend & Banco de Dados**
 - **Firebase Authentication**: login por Google ou e-mail/senha; só e-mails da equipe (lista nas Security Rules) leem e escrevem.
 - **Cloud Firestore**: 10 coleções (`Config`, `Musicas`, `Versoes`, `Arquivos`, `Notas`, `Cultos`, `Repertorio`, `Integrantes`, `Historico`, `Logs`), com atualização em tempo real e cache offline.
-- Histórico: o projeto nasceu em Google Sheets + Apps Script e migrou para Firebase em 09/2026 (ver `docs/PLANO-FASE4-MIGRACAO-FIREBASE.md`). Os arquivos `gasScript.ts`/`googleSheetsApi.ts` são legado.
+- Histórico: o projeto nasceu em Google Sheets + Apps Script e migrou para Firebase em 09/2026 (ver `docs/PLANO-FASE4-MIGRACAO-FIREBASE.md`). O código antigo foi removido em 12/2026.
 
 ### **Garantia de Qualidade (QA & Testing)**
 - **Vitest**: Test-runner de alta performance integrado ao Vite.
@@ -86,9 +86,9 @@ npm test
 
 ### **Módulos Testados:**
 - **`chordTransposer.test.ts`**: Testes unitários do algoritmo musical e regex de cifras.
-- **`storage.test.ts`**: Testes da engine de armazenamento local e sincronização com GAS.
+- **`storage.test.ts`**: Testes da camada de dados (cache local e gravações no Firestore).
 - **`pwaServiceWorker.test.ts`**: Validação das configurações PWA, ícones e arquivos do Service Worker.
-- **`uiComponents.test.tsx`**: Testes de componentes React (Header e modal de trava do AdminView).
+- **`uiComponents.test.tsx`**: Testes de componentes React (Header e AdminView).
 - **`theme.test.ts` / `themeContrast.test.ts`**: tema (padrão, persistência, `theme-color`) e contraste WCAG AA dos tokens de cor nos dois temas.
 - **`songSearch.test.ts` / `songHistory.test.ts`**: ordem A–Z, busca por letra e última execução por música.
 - **`chordTransposer.test.ts`** também cobre `keyOffset` (distância entre tons, usada no tom do culto).

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { History, ArrowLeft } from 'lucide-react';
-import { formatKeyDisplay } from '../utils/chordTransposer';
-import { HistoricoItem, LogItem, Versao, Musica, Culto, ViewTab } from '../types';
+import { formatarData, getExecucoes } from '../utils/songHistory';
+import { HistoricoItem, LogItem, Versao, Musica, Culto, RepertorioItem, ViewTab } from '../types';
 import { FeedbacksPanel } from './FeedbacksPanel';
 
 interface HistoricoLogsViewProps {
@@ -10,6 +10,7 @@ interface HistoricoLogsViewProps {
   versoes: Versao[];
   musicas: Musica[];
   cultos: Culto[];
+  repertorio: RepertorioItem[];
   onNavigate?: (tab: ViewTab) => void;
 }
 
@@ -19,9 +20,20 @@ export const HistoricoLogsView: React.FC<HistoricoLogsViewProps> = ({
   versoes,
   musicas,
   cultos,
+  repertorio,
   onNavigate
 }) => {
   const [tab, setTab] = useState<'historico' | 'feedbacks' | 'logs'>('historico');
+
+  // Repertório dos cultos que já aconteceram + registros manuais, mais recente primeiro.
+  const execucoes = musicas
+    .flatMap((musica) => {
+      const versao = versoes.find((v) => v.ID_Musica === musica.ID);
+      return versao
+        ? getExecucoes(versao.ID, cultos, repertorio, historico, versoes).map((e) => ({ ...e, musica }))
+        : [];
+    })
+    .sort((a, b) => b.timestamp - a.timestamp);
 
   return (
     <div className="space-y-4 pb-24">
@@ -88,36 +100,31 @@ export const HistoricoLogsView: React.FC<HistoricoLogsViewProps> = ({
       {/* Content */}
       {tab === 'historico' ? (
         <div className="space-y-2">
-          {historico.length === 0 ? (
+          {execucoes.length === 0 ? (
             <p className="text-xs text-fg-subtle italic py-8 text-center bg-surface rounded-2xl border border-line/80">
-              Nenhum histórico de execução gravado.
+              Nenhuma execução registrada.
             </p>
           ) : (
-            historico.map((item) => {
-              const versao = versoes.find((v) => v.ID === item.ID_Versao);
-              const musica = versao ? musicas.find((m) => m.ID === versao.ID_Musica) : undefined;
-              const culto = cultos.find((c) => c.ID === item.ID_Culto);
-
-              return (
-                <div
-                  key={item.ID}
-                  className="bg-surface border border-line/80 rounded-2xl p-3.5 flex items-center justify-between gap-2 shadow-sm"
-                >
-                  <div>
-                    <span className="text-xs font-bold text-fg block">
-                      {musica?.Nome || 'Música'} ({musica?.Artista})
-                    </span>
-                    <span className="text-[11px] text-fg-muted">
-                      {culto?.Nome_Evento || 'Culto'} • Versão {versao?.Nome_Versao} (Tom {versao ? formatKeyDisplay(versao.Tom, versao.Modo) : ''})
-                    </span>
-                  </div>
-
-                  <span className="text-[10px] font-mono text-brand-ink bg-canvas px-2.5 py-1 rounded-lg border border-line shrink-0 font-bold">
-                    {item.Data_Execucao}
+            execucoes.map((item) => (
+              <div
+                key={item.key}
+                className="bg-surface border border-line/80 rounded-2xl p-3.5 flex items-center justify-between gap-2 shadow-sm"
+              >
+                <div>
+                  <span className="text-xs font-bold text-fg block">
+                    {item.musica.Nome} ({item.musica.Artista})
+                  </span>
+                  <span className="text-[11px] text-fg-muted">
+                    {item.evento || 'Culto'}
+                    {item.tomFormatado && ` • Tom ${item.tomFormatado}`}
                   </span>
                 </div>
-              );
-            })
+
+                <span className="text-[10px] font-mono text-brand-ink bg-canvas px-2.5 py-1 rounded-lg border border-line shrink-0 font-bold">
+                  {formatarData(item.data)}
+                </span>
+              </div>
+            ))
           )}
         </div>
       ) : tab === 'feedbacks' ? (

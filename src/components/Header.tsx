@@ -139,7 +139,7 @@ export const Header: React.FC<HeaderProps> = ({
             id="header-admin-nav-button"
             onClick={() => onNavigateTab('admin')}
             className="p-2 rounded-xl text-fg-muted hover:text-brand-ink hover:bg-surface-hover transition-all border border-line"
-            title="Painel de Administração (Acesso Restrito)"
+            title="Painel de Administração"
           >
             <Shield className="w-4 h-4" />
           </button>

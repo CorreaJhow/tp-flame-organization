@@ -22,10 +22,11 @@ import {
 } from 'lucide-react';
 import { Culto, RepertorioItem, Versao, Musica, Nota } from '../types';
 import { ThemeToggle } from './ThemeToggle';
-import { formatKeyDisplay, keyOffset } from '../utils/chordTransposer';
+import { formatKeyDisplay, keyOffset, usaBemol } from '../utils/chordTransposer';
 import { ChordViewer } from './ChordViewer';
 import { storage } from '../services/storage';
 import { getVocalConfig } from '../utils/vocalColors';
+import { useBackClose } from '../utils/useBackClose';
 
 interface StageModeModalProps {
   culto: Culto;
@@ -71,7 +72,17 @@ export const StageModeModal: React.FC<StageModeModalProps> = ({
     .filter((r) => r.ID_Culto === culto.ID)
     .sort((a, b) => a.Ordem - b.Ordem);
 
-  const [currentIndex, setCurrentIndex] = useState(0);
+  // A música atual é presa ao ITEM, não à posição: o repertório muda ao vivo
+  // quando outro aparelho reordena ou remove. Se o item sumir, fica na posição.
+  const [currentId, setCurrentId] = useState<string | undefined>(() => setlist[0]?.ID);
+  const lastIndexRef = useRef(0);
+  const foundIndex = setlist.findIndex((r) => r.ID === currentId);
+  const currentIndex = foundIndex >= 0 ? foundIndex : Math.max(0, Math.min(lastIndexRef.current, setlist.length - 1));
+  lastIndexRef.current = currentIndex;
+  useEffect(() => {
+    if (foundIndex < 0 && setlist[currentIndex]) setCurrentId(setlist[currentIndex].ID);
+  }, [foundIndex, currentIndex, setlist]);
+  useBackClose(onClose);
   const [semitones, setSemitones] = useState(0);
 
   // "Toque de novo pra sair": o botão vermelho de Sair fica exatamente
@@ -150,12 +161,6 @@ export const StageModeModal: React.FC<StageModeModalProps> = ({
     }
   }, [displayMode, fontSizeStep, showVocalHighlights, focusVoice]);
 
-  // Tempo (BPM) da versão atual — só leitura, mostrada no banner de
-  // informações. O metrônomo que existia aqui foi removido a pedido do
-  // usuário (simplifica a tela mais usada no palco; instrumentistas que
-  // precisam de metrônomo já têm um separado no pedal/afinador).
-  const [customBpm, setCustomBpm] = useState<number>(120);
-
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   const currentRep = setlist[currentIndex];
@@ -192,15 +197,6 @@ export const StageModeModal: React.FC<StageModeModalProps> = ({
   // Tom salvo para este culto + ajuste manual feito na hora (semitones).
   const totalSemitones = (currentVersao ? keyOffset(currentVersao.Tom, currentRep?.Tom_Culto) : 0) + semitones;
   const currentKeyDisplay = currentVersao ? formatKeyDisplay(currentVersao.Tom, currentVersao.Modo, totalSemitones) : 'C';
-
-  // Sync BPM when current version changes
-  useEffect(() => {
-    if (currentVersao?.BPM) {
-      setCustomBpm(currentVersao.BPM);
-    } else {
-      setCustomBpm(120);
-    }
-  }, [currentVersao?.ID]);
 
   // Mostra as observações de arranjo sozinho quando a música tem alguma.
   //
@@ -273,7 +269,7 @@ export const StageModeModal: React.FC<StageModeModalProps> = ({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [currentIndex, setlist.length]);
+  }); // sem deps: os atalhos precisam enxergar a lista de agora
 
   // Mantém a tela acesa enquanto o Modo Palco está aberto.
   //
@@ -316,7 +312,8 @@ export const StageModeModal: React.FC<StageModeModalProps> = ({
 
   const handleNextSong = () => {
     if (currentIndex < setlist.length - 1) {
-      setCurrentIndex((prev) => prev + 1);
+      setCurrentId(setlist[currentIndex + 1].ID);
+      setSelectedLayerId('oficial');
       setSemitones(0);
       setIsAutoScrolling(false);
       if (scrollContainerRef.current) {
@@ -327,7 +324,8 @@ export const StageModeModal: React.FC<StageModeModalProps> = ({
 
   const handlePrevSong = () => {
     if (currentIndex > 0) {
-      setCurrentIndex((prev) => prev - 1);
+      setCurrentId(setlist[currentIndex - 1].ID);
+      setSelectedLayerId('oficial');
       setSemitones(0);
       setIsAutoScrolling(false);
       if (scrollContainerRef.current) {
@@ -588,7 +586,7 @@ export const StageModeModal: React.FC<StageModeModalProps> = ({
 
             <div className="bg-canvas border border-line px-2.5 py-1 rounded-xl text-center">
               <span className="text-[12px] text-fg-subtle uppercase font-bold block">Tempo</span>
-              <span className="text-xs font-black text-fg-2">{customBpm} BPM</span>
+              <span className="text-xs font-black text-fg-2">{currentVersao.BPM ? `${currentVersao.BPM} BPM` : 'BPM —'}</span>
             </div>
 
             {currentVersao.Estrutura && (
@@ -722,7 +720,7 @@ export const StageModeModal: React.FC<StageModeModalProps> = ({
         <div className="w-full bg-canvas border border-line/80 rounded-3xl p-4 sm:p-8 shadow-inner">
           <ChordViewer 
             text={currentDisplayText} 
-            semitones={totalSemitones}
+            semitones={totalSemitones} flats={usaBemol(currentVersao.Tom, currentVersao.Modo, totalSemitones)}
             displayMode={displayMode}
             fontSizeStep={fontSizeStep}
             focusVoice={focusVoice}

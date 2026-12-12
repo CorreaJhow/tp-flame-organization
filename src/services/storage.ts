@@ -78,6 +78,18 @@ class StorageService {
     this.onChangeCallback?.();
   }
 
+  private onWriteErrorCallback: (() => void) | null = null;
+
+  /** Avisa a tela quando a nuvem RECUSA uma gravação (offline não recusa, só fica na fila). */
+  public onWriteError(callback: () => void) {
+    this.onWriteErrorCallback = callback;
+  }
+
+  private falhaAoGravar(mensagem: string, err: unknown) {
+    console.warn(mensagem, err);
+    this.onWriteErrorCallback?.();
+  }
+
   // ==========================================
   // SINCRONIZAÇÃO EM TEMPO REAL
   // ==========================================
@@ -108,6 +120,7 @@ class StorageService {
     ) => {
       const unsub = onSnapshot(
         collection(db, collectionName),
+        { includeMetadataChanges: true }, // sem isso o aviso de "pendente" não zera quando o servidor confirma
         (snap) => {
           const items = snap.docs
             .map((d) => d.data() as T)
@@ -195,36 +208,7 @@ class StorageService {
     pulledCount: number;
     conflictCount: number;
   }> {
-    return { success: this.isListening, pushedCount: 0, pulledCount: 0, conflictCount: 0 };
-  }
-
-  // ==========================================
-  // ADMIN (senha local do painel — sem relação com quem pode usar o app,
-  // isso já é decidido pelas Security Rules / allowlist de e-mail)
-  // ==========================================
-
-  public getAdminPassword(): string {
-    return localStorage.getItem('tp_flame_admin_pass_v1') || 'admin';
-  }
-
-  public setAdminPassword(pass: string) {
-    localStorage.setItem('tp_flame_admin_pass_v1', pass.trim());
-  }
-
-  public isAdminLoggedIn(): boolean {
-    return sessionStorage.getItem('tp_flame_admin_auth_v1') === 'true';
-  }
-
-  public loginAdmin(passwordAttempt: string): boolean {
-    if (passwordAttempt.trim() === this.getAdminPassword()) {
-      sessionStorage.setItem('tp_flame_admin_auth_v1', 'true');
-      return true;
-    }
-    return false;
-  }
-
-  public logoutAdmin() {
-    sessionStorage.removeItem('tp_flame_admin_auth_v1');
+    return { success: this.isListening && navigator.onLine, pushedCount: 0, pulledCount: 0, conflictCount: 0 };
   }
 
   // ==========================================
@@ -301,7 +285,7 @@ class StorageService {
     fsMusicas.addMusicaFirestore(
       { Nome: newMusica.Nome, Artista: newMusica.Artista, Categoria: newMusica.Categoria },
       musicaId
-    ).catch((err) => console.warn('[storage] Falha ao criar música no Firestore:', err));
+    ).catch((err) => this.falhaAoGravar('[storage] Falha ao criar música no Firestore:', err));
 
     fsVersoes.addVersaoFirestore(
       {
@@ -316,7 +300,7 @@ class StorageService {
         Obs: newVersao.Obs
       },
       versaoId
-    ).catch((err) => console.warn('[storage] Falha ao criar versão no Firestore:', err));
+    ).catch((err) => this.falhaAoGravar('[storage] Falha ao criar versão no Firestore:', err));
 
     if (notasData && notasData.length > 0) {
       const newNotas = notasData.map((n) => ({ ...n, ID: generateUUID(), ID_Versao: versaoId }));
@@ -325,7 +309,7 @@ class StorageService {
         fsNotas.addNotaFirestore(
           { ID_Versao: n.ID_Versao, Instrumento: n.Instrumento, Observacao: n.Observacao, Autor: n.Autor, Titulo: n.Titulo, TipoNota: n.TipoNota },
           n.ID
-        ).catch((err) => console.warn('[storage] Falha ao criar nota no Firestore:', err));
+        ).catch((err) => this.falhaAoGravar('[storage] Falha ao criar nota no Firestore:', err));
       });
     }
 
@@ -336,7 +320,7 @@ class StorageService {
         fsArquivos.addArquivoFirestore(
           { ID_Versao: a.ID_Versao, Tipo: a.Tipo, URL: a.URL, Nome: a.Nome },
           a.ID
-        ).catch((err) => console.warn('[storage] Falha ao criar arquivo no Firestore:', err));
+        ).catch((err) => this.falhaAoGravar('[storage] Falha ao criar arquivo no Firestore:', err));
       });
     }
 
@@ -365,7 +349,7 @@ class StorageService {
         Obs: novo.Obs
       },
       novo.ID
-    ).catch((err) => console.warn('[storage] Falha ao duplicar versão no Firestore:', err));
+    ).catch((err) => this.falhaAoGravar('[storage] Falha ao duplicar versão no Firestore:', err));
     this.addLog('INSERT_VERSAO', `Versão "${nomeVersao}" criada`);
     return novo;
   }
@@ -379,7 +363,7 @@ class StorageService {
     fsNotas.addNotaFirestore(
       { ID_Versao: newNota.ID_Versao, Instrumento: newNota.Instrumento, Observacao: newNota.Observacao, Autor: newNota.Autor, Titulo: newNota.Titulo, TipoNota: newNota.TipoNota },
       id
-    ).catch((err) => console.warn('[storage] Falha ao criar nota no Firestore:', err));
+    ).catch((err) => this.falhaAoGravar('[storage] Falha ao criar nota no Firestore:', err));
 
     this.addLog('INSERT_NOTA', `Nota para ${newNota.Instrumento} inserida`);
     return newNota;
@@ -394,7 +378,7 @@ class StorageService {
     fsArquivos.addArquivoFirestore(
       { ID_Versao: newArquivo.ID_Versao, Tipo: newArquivo.Tipo, URL: newArquivo.URL, Nome: newArquivo.Nome },
       id
-    ).catch((err) => console.warn('[storage] Falha ao criar arquivo no Firestore:', err));
+    ).catch((err) => this.falhaAoGravar('[storage] Falha ao criar arquivo no Firestore:', err));
 
     this.addLog('INSERT_ARQUIVO', `Anexo ${newArquivo.Tipo} adicionado`);
     return newArquivo;
@@ -407,7 +391,7 @@ class StorageService {
     this.notify();
 
     fsMusicas.updateMusicaFirestore(id, data).catch((err) =>
-      console.warn('[storage] Falha ao atualizar música no Firestore:', err)
+      this.falhaAoGravar('[storage] Falha ao atualizar música no Firestore:', err)
     );
     this.addLog('UPDATE_MUSICA', `Música "${this.musicas[index].Nome}" atualizada`);
   }
@@ -419,7 +403,7 @@ class StorageService {
     this.notify();
 
     fsVersoes.updateVersaoFirestore(id, data).catch((err) =>
-      console.warn('[storage] Falha ao atualizar versão no Firestore:', err)
+      this.falhaAoGravar('[storage] Falha ao atualizar versão no Firestore:', err)
     );
     this.addLog('UPDATE_VERSAO', `Versão "${this.versoes[index].Nome_Versao}" atualizada`);
   }
@@ -431,7 +415,7 @@ class StorageService {
     this.notify();
 
     fsNotas.updateNotaFirestore(id, data).catch((err) =>
-      console.warn('[storage] Falha ao atualizar nota no Firestore:', err)
+      this.falhaAoGravar('[storage] Falha ao atualizar nota no Firestore:', err)
     );
     this.addLog('UPDATE_NOTA', `Nota/Cifra para ${this.notas[index].Instrumento} atualizada`);
   }
@@ -453,18 +437,18 @@ class StorageService {
     this.repertorio = this.repertorio.filter((r) => !versaoIds.includes(r.ID_Versao));
     this.notify();
 
-    fsMusicas.deleteMusicaFirestore(id).catch((err) => console.warn('[storage] Falha ao excluir música:', err));
+    fsMusicas.deleteMusicaFirestore(id).catch((err) => this.falhaAoGravar('[storage] Falha ao excluir música:', err));
     versaoIds.forEach((vId) =>
-      fsVersoes.deleteVersaoFirestore(vId).catch((err) => console.warn('[storage] Falha ao excluir versão em cascata:', err))
+      fsVersoes.deleteVersaoFirestore(vId).catch((err) => this.falhaAoGravar('[storage] Falha ao excluir versão em cascata:', err))
     );
     notaIds.forEach((nId) =>
-      fsNotas.deleteNotaFirestore(nId).catch((err) => console.warn('[storage] Falha ao excluir nota em cascata:', err))
+      fsNotas.deleteNotaFirestore(nId).catch((err) => this.falhaAoGravar('[storage] Falha ao excluir nota em cascata:', err))
     );
     arquivoIds.forEach((aId) =>
-      fsArquivos.deleteArquivoFirestore(aId).catch((err) => console.warn('[storage] Falha ao excluir arquivo em cascata:', err))
+      fsArquivos.deleteArquivoFirestore(aId).catch((err) => this.falhaAoGravar('[storage] Falha ao excluir arquivo em cascata:', err))
     );
     repertorioIds.forEach((rId) =>
-      fsRepertorio.deleteRepertorioItemFirestore(rId).catch((err) => console.warn('[storage] Falha ao excluir item de repertório em cascata:', err))
+      fsRepertorio.deleteRepertorioItemFirestore(rId).catch((err) => this.falhaAoGravar('[storage] Falha ao excluir item de repertório em cascata:', err))
     );
 
     this.addLog('DELETE_MUSICA', `Música ID ${id} excluída`);
@@ -482,10 +466,10 @@ class StorageService {
     this.repertorio = this.repertorio.filter((r) => r.ID_Versao !== id);
     this.notify();
 
-    fsVersoes.deleteVersaoFirestore(id).catch((err) => console.warn('[storage] Falha ao excluir versão:', err));
-    notaIds.forEach((nId) => fsNotas.deleteNotaFirestore(nId).catch((err) => console.warn('[storage] Falha ao excluir nota em cascata:', err)));
-    arquivoIds.forEach((aId) => fsArquivos.deleteArquivoFirestore(aId).catch((err) => console.warn('[storage] Falha ao excluir arquivo em cascata:', err)));
-    repertorioIds.forEach((rId) => fsRepertorio.deleteRepertorioItemFirestore(rId).catch((err) => console.warn('[storage] Falha ao excluir item de repertório em cascata:', err)));
+    fsVersoes.deleteVersaoFirestore(id).catch((err) => this.falhaAoGravar('[storage] Falha ao excluir versão:', err));
+    notaIds.forEach((nId) => fsNotas.deleteNotaFirestore(nId).catch((err) => this.falhaAoGravar('[storage] Falha ao excluir nota em cascata:', err)));
+    arquivoIds.forEach((aId) => fsArquivos.deleteArquivoFirestore(aId).catch((err) => this.falhaAoGravar('[storage] Falha ao excluir arquivo em cascata:', err)));
+    repertorioIds.forEach((rId) => fsRepertorio.deleteRepertorioItemFirestore(rId).catch((err) => this.falhaAoGravar('[storage] Falha ao excluir item de repertório em cascata:', err)));
 
     this.addLog('DELETE_VERSAO', `Versão ID ${id} excluída`);
   }
@@ -493,14 +477,14 @@ class StorageService {
   public deleteNota(id: string) {
     this.notas = this.notas.filter((n) => n.ID !== id);
     this.notify();
-    fsNotas.deleteNotaFirestore(id).catch((err) => console.warn('[storage] Falha ao excluir nota:', err));
+    fsNotas.deleteNotaFirestore(id).catch((err) => this.falhaAoGravar('[storage] Falha ao excluir nota:', err));
     this.addLog('DELETE_NOTA', 'Nota removida');
   }
 
   public deleteArquivo(id: string) {
     this.arquivos = this.arquivos.filter((a) => a.ID !== id);
     this.notify();
-    fsArquivos.deleteArquivoFirestore(id).catch((err) => console.warn('[storage] Falha ao excluir arquivo:', err));
+    fsArquivos.deleteArquivoFirestore(id).catch((err) => this.falhaAoGravar('[storage] Falha ao excluir arquivo:', err));
     this.addLog('DELETE_ARQUIVO', 'Anexo removido');
   }
 
@@ -534,7 +518,7 @@ class StorageService {
     fsCultos.addCultoFirestore(
       { Data: newCulto.Data, Nome_Evento: newCulto.Nome_Evento, Status: newCulto.Status, Observacoes: newCulto.Observacoes },
       id
-    ).catch((err) => console.warn('[storage] Falha ao criar culto no Firestore:', err));
+    ).catch((err) => this.falhaAoGravar('[storage] Falha ao criar culto no Firestore:', err));
 
     this.addLog('INSERT_CULTO', `Culto "${newCulto.Nome_Evento}" agendado`);
     return newCulto;
@@ -546,7 +530,7 @@ class StorageService {
     this.cultos = this.cultos.map((c) => (c.ID === id ? { ...c, ...data } : c));
     this.notify();
 
-    fsCultos.updateCultoFirestore(id, data).catch((err) => console.warn('[storage] Falha ao atualizar culto:', err));
+    fsCultos.updateCultoFirestore(id, data).catch((err) => this.falhaAoGravar('[storage] Falha ao atualizar culto:', err));
     this.addLog('UPDATE_CULTO', `Culto "${this.cultos[index].Nome_Evento}" atualizado`);
   }
 
@@ -557,9 +541,9 @@ class StorageService {
     this.repertorio = this.repertorio.filter((r) => r.ID_Culto !== id);
     this.notify();
 
-    fsCultos.deleteCultoFirestore(id).catch((err) => console.warn('[storage] Falha ao excluir culto:', err));
+    fsCultos.deleteCultoFirestore(id).catch((err) => this.falhaAoGravar('[storage] Falha ao excluir culto:', err));
     repertorioIds.forEach((rId) =>
-      fsRepertorio.deleteRepertorioItemFirestore(rId).catch((err) => console.warn('[storage] Falha ao excluir item de repertório em cascata:', err))
+      fsRepertorio.deleteRepertorioItemFirestore(rId).catch((err) => this.falhaAoGravar('[storage] Falha ao excluir item de repertório em cascata:', err))
     );
 
     this.addLog('DELETE_CULTO', `Culto ID ${id} excluído`);
@@ -584,7 +568,7 @@ class StorageService {
     fsRepertorio.addRepertorioItemFirestore(
       { ID_Culto: cultoId, ID_Versao: versaoId, Ordem: newItem.Ordem, Dirigente: newItem.Dirigente, Observacao_Culto: newItem.Observacao_Culto },
       id
-    ).catch((err) => console.warn('[storage] Falha ao adicionar música ao repertório no Firestore:', err));
+    ).catch((err) => this.falhaAoGravar('[storage] Falha ao adicionar música ao repertório no Firestore:', err));
 
     this.addLog('INSERT_REPERTORIO', `Música adicionada ao culto ID ${cultoId}`);
     return newItem;
@@ -595,14 +579,14 @@ class StorageService {
     this.repertorio = this.repertorio.map((r) => (r.ID === repertorioId ? { ...r, Tom_Culto: tom } : r));
     this.notify();
     fsRepertorio.updateRepertorioItemFirestore(repertorioId, { Tom_Culto: tom }).catch((err) =>
-      console.warn('[storage] Falha ao salvar tom do culto:', err)
+      this.falhaAoGravar('[storage] Falha ao salvar tom do culto:', err)
     );
   }
 
   public removeSongFromRepertorio(repertorioId: string) {
     this.repertorio = this.repertorio.filter((r) => r.ID !== repertorioId);
     this.notify();
-    fsRepertorio.deleteRepertorioItemFirestore(repertorioId).catch((err) => console.warn('[storage] Falha ao remover música do repertório:', err));
+    fsRepertorio.deleteRepertorioItemFirestore(repertorioId).catch((err) => this.falhaAoGravar('[storage] Falha ao remover música do repertório:', err));
     this.addLog('DELETE_REPERTORIO', 'Música removida do repertório');
   }
 
@@ -618,7 +602,7 @@ class StorageService {
       const item = this.repertorio.find((r) => r.ID === id && r.ID_Culto === cultoId);
       if (item) {
         fsRepertorio.updateRepertorioItemFirestore(id, { Ordem: index + 1 }).catch((err) =>
-          console.warn('[storage] Falha ao reordenar repertório:', err)
+          this.falhaAoGravar('[storage] Falha ao reordenar repertório:', err)
         );
       }
     });
@@ -639,7 +623,7 @@ class StorageService {
     fsIntegrantes.addIntegranteFirestore(
       { Nome: newMember.Nome, Funcao: newMember.Funcao, Email: newMember.Email, Telefone: newMember.Telefone, Ativo: newMember.Ativo },
       id
-    ).catch((err) => console.warn('[storage] Falha ao cadastrar integrante no Firestore:', err));
+    ).catch((err) => this.falhaAoGravar('[storage] Falha ao cadastrar integrante no Firestore:', err));
 
     this.addLog('INSERT_INTEGRANTE', `Integrante ${newMember.Nome} cadastrado`);
     return newMember;
@@ -651,14 +635,14 @@ class StorageService {
     this.integrantes = this.integrantes.map((i) => (i.ID === id ? { ...i, ...data } : i));
     this.notify();
 
-    fsIntegrantes.updateIntegranteFirestore(id, data).catch((err) => console.warn('[storage] Falha ao atualizar integrante:', err));
+    fsIntegrantes.updateIntegranteFirestore(id, data).catch((err) => this.falhaAoGravar('[storage] Falha ao atualizar integrante:', err));
     this.addLog('UPDATE_INTEGRANTE', `Integrante ${this.integrantes[index].Nome} atualizado`);
   }
 
   public deleteIntegrante(id: string) {
     this.integrantes = this.integrantes.filter((i) => i.ID !== id);
     this.notify();
-    fsIntegrantes.deleteIntegranteFirestore(id).catch((err) => console.warn('[storage] Falha ao excluir integrante:', err));
+    fsIntegrantes.deleteIntegranteFirestore(id).catch((err) => this.falhaAoGravar('[storage] Falha ao excluir integrante:', err));
     this.addLog('DELETE_INTEGRANTE', `Integrante ID ${id} removido`);
   }
 
@@ -676,7 +660,7 @@ class StorageService {
     fsHistorico.addHistoricoItemFirestore(
       { ID_Versao: item.ID_Versao, ID_Culto: item.ID_Culto, Data_Execucao: item.Data_Execucao, Tom_Tocado: item.Tom_Tocado, Evento: item.Evento, Obs: item.Obs },
       id
-    ).catch((err) => console.warn('[storage] Falha ao registrar execução no Firestore:', err));
+    ).catch((err) => this.falhaAoGravar('[storage] Falha ao registrar execução no Firestore:', err));
     this.addLog('INSERT_HISTORICO', `Execução registrada em ${item.Data_Execucao}`);
     return item;
   }
@@ -686,7 +670,7 @@ class StorageService {
     this.historico = this.historico.map((h) => (h.ID === id ? { ...h, ...data } : h));
     this.notify();
     fsHistorico.updateHistoricoItemFirestore(id, data).catch((err) =>
-      console.warn('[storage] Falha ao atualizar execução no Firestore:', err)
+      this.falhaAoGravar('[storage] Falha ao atualizar execução no Firestore:', err)
     );
     this.addLog('UPDATE_HISTORICO', 'Execução atualizada');
   }
@@ -694,7 +678,7 @@ class StorageService {
   public deleteHistorico(id: string) {
     this.historico = this.historico.filter((h) => h.ID !== id);
     this.notify();
-    fsHistorico.deleteHistoricoItemFirestore(id).catch((err) => console.warn('[storage] Falha ao excluir execução:', err));
+    fsHistorico.deleteHistoricoItemFirestore(id).catch((err) => this.falhaAoGravar('[storage] Falha ao excluir execução:', err));
     this.addLog('DELETE_HISTORICO', 'Execução removida');
   }
 

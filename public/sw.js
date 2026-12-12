@@ -1,80 +1,69 @@
-const CACHE_NAME = 'tp-flame-cache-v2';
+// O build troca estas duas linhas pela lista real de arquivos (ver vite.config.ts).
+const PRECACHE = [];
+const CACHE_NAME = 'tp-flame-cache-v3';
 
-// Install event - skip waiting to activate immediately
+const SHELL = ['/', '/index.html', '/manifest.json', '/icon-192.svg', '/icon-512.svg', '/icon-192.png'];
+// Rede de igreja costuma "conectar e não responder": depois disso, abre pelo cache.
+const ESPERA_DA_REDE_MS = 3000;
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll([
-        '/',
-        '/index.html',
-        '/manifest.json',
-        '/icon-192.svg',
-        '/icon-512.svg'
-      ]).catch(() => {
-        // Ignore precache errors if specific assets missing
-      });
-    }).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME)
+      .then((cache) => cache.addAll([...SHELL, ...PRECACHE]).catch(() => {}))
+      .then(() => self.skipWaiting())
   );
 });
 
-// Activate event - claim clients to control all open tabs immediately
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((cacheNames) => {
-      return Promise.all(
-        cacheNames.map((cacheName) => {
-          if (cacheName !== CACHE_NAME) {
-            return caches.delete(cacheName);
-          }
-        })
-      );
+    caches.keys().then((nomes) => {
+      // Guarda também o cache anterior: uma aba aberta na versão antiga ainda pede os arquivos dela.
+      const antigos = nomes.filter((n) => n !== CACHE_NAME).slice(0, -1);
+      return Promise.all(antigos.map((n) => caches.delete(n)));
     }).then(() => self.clients.claim())
   );
 });
 
-// Fetch event - Network-first with cache fallback for full offline support
-self.addEventListener('fetch', (event) => {
-  // Only handle GET requests
-  if (event.request.method !== 'GET') return;
+function buscarEGuardar(request) {
+  return fetch(request).then((resposta) => {
+    if (resposta && resposta.status === 200) {
+      const copia = resposta.clone();
+      caches.open(CACHE_NAME).then((cache) => cache.put(request, copia));
+    }
+    return resposta;
+  });
+}
 
-  // Don't intercept Google Apps Script or WhatsApp external requests
-  if (event.request.url.includes('script.google.com') || event.request.url.includes('api.whatsapp.com')) {
+const semConexao = () => new Response('Offline - Conteúdo em cache não encontrado', {
+  status: 503,
+  headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+});
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  // Só o próprio app. Firestore, login e players cuidam do próprio cache.
+  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
+
+  // Arquivos com hash no nome nunca mudam: cache primeiro.
+  if (new URL(request.url).pathname.startsWith('/assets/')) {
+    event.respondWith(
+      caches.match(request).then((guardado) => guardado || buscarEGuardar(request).catch(semConexao))
+    );
     return;
   }
 
+  // Página e demais arquivos: rede, com prazo; sem resposta, o que estiver guardado.
+  const rede = buscarEGuardar(request);
+  event.waitUntil(rede.catch(() => {})); // mesmo que o cache responda antes, atualiza para a próxima
+  const guardadoDepoisDoPrazo = new Promise((resolve) => setTimeout(resolve, ESPERA_DA_REDE_MS))
+    .then(() => caches.match(request.mode === 'navigate' ? '/' : request))
+    .then((guardado) => guardado || rede);
+
   event.respondWith(
-    fetch(event.request)
-      .then((networkResponse) => {
-        // If network request succeeds, clone and store in cache for offline fallback
-        if (networkResponse && networkResponse.status === 200) {
-          const responseToCache = networkResponse.clone();
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, responseToCache);
-          });
-        }
-        return networkResponse;
-      })
-      .catch(async () => {
-        // Network failed (offline), try exact match first
-        const cachedResponse = await caches.match(event.request);
-        if (cachedResponse) {
-          return cachedResponse;
-        }
-
-        // If HTML page navigation request and offline, return cached root/index.html
-        if (event.request.mode === 'navigate' || event.request.headers.get('accept')?.includes('text/html')) {
-          const rootCache = await caches.match('/');
-          if (rootCache) return rootCache;
-          const indexCache = await caches.match('/index.html');
-          if (indexCache) return indexCache;
-        }
-
-        return new Response('Offline - Conteúdo em cache não encontrado', {
-          status: 503,
-          statusText: 'Service Unavailable',
-          headers: new Headers({ 'Content-Type': 'text/plain; charset=utf-8' })
-        });
-      })
+    Promise.race([rede, guardadoDepoisDoPrazo]).catch(async () =>
+      (await caches.match(request)) ||
+      (request.mode === 'navigate' && (await caches.match('/'))) ||
+      semConexao()
+    )
   );
 });
-

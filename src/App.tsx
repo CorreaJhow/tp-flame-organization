@@ -10,7 +10,7 @@ import { MaisView } from './components/MaisView';
 import { FeedbackModal, FeedbackMode } from './components/FeedbackModal';
 import { NovidadesModal } from './components/NovidadesModal';
 import { marcarNovidadesVistas, novidadesPendentes } from './data/novidades';
-import { sortCultos } from './utils/cultoOrder';
+import { isCultoEncerrado, sortCultos } from './utils/cultoOrder';
 import { PwaInstallModal } from './components/PwaInstallModal';
 import { LoginScreen } from './components/LoginScreen';
 import { ToastProvider, useToast } from './context/ToastContext';
@@ -194,6 +194,10 @@ function AppContent() {
    * listeners não podem continuar depois que a sessão termina.
    */
   useEffect(() => {
+    storage.onWriteError(() => showToast('Não consegui salvar na nuvem. Confira seu acesso e tente de novo.', 'error'));
+  }, [showToast]);
+
+  useEffect(() => {
     storage.startRealtimeSync(refreshData, () => setIsBlocked(true));
     return () => storage.stopRealtimeSync();
   }, [refreshData]);
@@ -242,7 +246,7 @@ function AppContent() {
   }, [refreshData, showToast]);
 
   // Compute upcoming Culto
-  const upcomingCulto = sortCultos(cultos)[0];
+  const upcomingCulto = sortCultos(cultos).find((c) => !isCultoEncerrado(c));
 
   const upcomingRepertorio = upcomingCulto
     ? repertorio
@@ -261,7 +265,7 @@ function AppContent() {
 
     storage.addCulto({
       Nome_Evento: newCultoNome.trim(),
-      Data: newCultoData || new Date().toISOString(),
+      Data: newCultoData,
       Status: 'Em Preparação',
       Observacoes: newCultoObs.trim()
     });
@@ -357,6 +361,7 @@ function AppContent() {
               versoes={versoes}
               musicas={musicas}
               cultos={cultos}
+              repertorio={repertorio}
               onNavigate={(tab) => setCurrentTab(tab)}
             />
           </Suspense>
@@ -389,7 +394,8 @@ function AppContent() {
       {selectedSongForDetail && (
         <Suspense fallback={<LazyFullScreenFallback />}>
           <SongDetailModal
-            musica={selectedSongForDetail}
+            // A cópia atual, não a do momento do clique: senão a ficha não muda após editar.
+            musica={musicas.find((m) => m.ID === selectedSongForDetail.ID) ?? selectedSongForDetail}
             initialVersaoId={songDetailCtx?.versaoId}
             initialTom={songDetailCtx?.tom}
             versoes={versoes.filter((v) => v.ID_Musica === selectedSongForDetail.ID)}

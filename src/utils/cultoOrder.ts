@@ -36,3 +36,17 @@ export function sortCultos(cultos: Culto[], agora: Date = new Date()): Culto[] {
     return grupo(a) === 2 ? tb - ta : ta - tb;
   });
 }
+
+/** Os dados antigos têm outros nomes de status; a tela e o tipo usam só estes quatro. */
+export function normalizarStatus(status?: string): Culto['Status'] {
+  if (status === 'Confirmado' || status === 'Cancelado') return status;
+  return status === 'Concluído' || status === 'Realizado' ? 'Concluído' : 'Em Preparação';
+}
+
+/** Valor para `<input type="datetime-local">`, que só aceita hora local sem fuso. */
+export function paraCampoDataHora(data?: string): string {
+  const d = parseData(data);
+  if (!d) return '';
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}

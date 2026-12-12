@@ -10,13 +10,13 @@ Este arquivo reúne todas as convenções, arquitetura, padrões de código e in
 ---
 
 ## 🎯 Propósito do Projeto
-O **TP Flame** é uma plataforma Progressive Web App (PWA) para equipes de louvor e ministérios de música. Ele combina transposição instantânea de cifras, gestão de repertório e cultos, com suporte a funcionamento 100% offline no palco e sincronização em tempo real com o **Firebase (Firestore + Authentication)**. O backend era Google Sheets/Apps Script até 09/2026; esse código (`gasScript.ts`, `googleSheetsApi.ts`, `googleAuth.ts`) é legado.
+O **TP Flame** é uma plataforma Progressive Web App (PWA) para equipes de louvor e ministérios de música. Ele combina transposição instantânea de cifras, gestão de repertório e cultos, com suporte a funcionamento 100% offline no palco e sincronização em tempo real com o **Firebase (Firestore + Authentication)**. O backend era Google Sheets/Apps Script até 09/2026; esse código foi removido em 12/2026.
 
 ---
 
 ## 🛠️ Tech Stack & Bibliotecas Padrão
 
-- **Framework:** React 18 (TypeScript)
+- **Framework:** React 19 (TypeScript)
 - **Build Tool:** Vite
 - **Estilização:** Tailwind CSS v4. Tema **escuro (padrão, `#080808` / `#121212`)** e **claro (opção)**, acento Laranja Chama `#FF4D00`. Cores só por **tokens semânticos** de `src/index.css`: `text-fg`, `text-fg-muted`, `border-line`, `bg-canvas`, `bg-surface`, `bg-inset`, `text-brand-ink`. **Nunca** `text-white`, `text-slate-*`, `bg-slate-*`, `border-slate-*` ou hex solto de neutro (quebra o tema claro). Cor nova de token: nunca nomear `base`, `sm`, `lg` etc. (colide com classes de tamanho). Mexeu em cor? Rode `npm test` (contraste AA em `themeContrast.test.ts`) e confira nos dois temas.
 - **Ícones:** `lucide-react`
@@ -52,7 +52,7 @@ O **TP Flame** é uma plataforma Progressive Web App (PWA) para equipes de louvo
 - Escrever dados por fora do app (SDK direto, scripts) só para migração/manutenção explícita; o fluxo normal é sempre pelo app.
 
 ### **5. PWA & Offline First**
-- O arquivo `/public/sw.js` deve utilizar a versão atualizada do cache (ex: `tp-flame-cache-v2`).
+- O arquivo `/public/sw.js` deve utilizar a versão atualizada do cache (ex: `tp-flame-cache-v3`; o build troca o nome e grava a lista de arquivos).
 - A aplicação nunca deve depender exclusivamente de conexão de internet para abrir ou navegar pelas cifras salvas.
 
 ---

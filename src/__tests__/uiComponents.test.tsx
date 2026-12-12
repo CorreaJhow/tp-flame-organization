@@ -61,7 +61,7 @@ describe('4. Component & UI Interaction Tests', () => {
     expect(handleSync).toHaveBeenCalled();
   });
 
-  it('4.2 AdminView should gate the settings behind the admin password', () => {
+  it('4.2 AdminView abre direto, sem senha local (quem protege os dados são as regras do Firestore)', () => {
     render(
       <ToastProvider>
         <AuthProvider>
@@ -76,19 +76,6 @@ describe('4. Component & UI Interaction Tests', () => {
       </ToastProvider>
     );
 
-    // Antes de autenticar, o painel (com a troca de senha) não aparece
-    expect(screen.queryByText('Alterar Senha de Administrador')).toBeNull();
-
-    // Senha errada mantém o bloqueio
-    const passwordInput = screen.getByPlaceholderText('Digite sua senha...');
-    fireEvent.change(passwordInput, { target: { value: 'senha-errada' } });
-    fireEvent.click(screen.getByText('Entrar na Administração'));
-    expect(screen.getByText(/Senha incorreta/i)).toBeDefined();
-    expect(screen.queryByText('Alterar Senha de Administrador')).toBeNull();
-
-    // Senha correta libera o painel
-    fireEvent.change(passwordInput, { target: { value: 'admin' } });
-    fireEvent.click(screen.getByText('Entrar na Administração'));
-    expect(screen.getByText('Alterar Senha de Administrador')).toBeDefined();
+    expect(screen.getByText('Verificar Conexão')).toBeDefined();
   });
 });

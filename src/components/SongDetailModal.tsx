@@ -22,7 +22,7 @@ import {
   Check
 } from 'lucide-react';
 import { Musica, Versao, Arquivo, Nota } from '../types';
-import { formatKeyDisplay, keyOffset } from '../utils/chordTransposer';
+import { formatKeyDisplay, keyOffset, usaBemol } from '../utils/chordTransposer';
 import { storage } from '../services/storage';
 import { ChordViewer } from './ChordViewer';
 import { SongFormModal } from './SongFormModal';
@@ -512,7 +512,7 @@ export const SongDetailModal: React.FC<SongDetailModalProps> = ({
                   <div className="bg-canvas border border-line/80 rounded-2xl p-4 sm:p-5 font-mono text-xs text-fg-2 leading-relaxed shadow-inner">
                     <ChordViewer 
                       text={currentVersao.Letra} 
-                      semitones={semitones}
+                      semitones={semitones} flats={usaBemol(currentVersao.Tom, currentVersao.Modo, semitones)}
                       focusVoice={focusVoice}
                       showVocalHighlights={showVocalHighlights}
                       knownSingers={availableVocals}
@@ -665,7 +665,7 @@ export const SongDetailModal: React.FC<SongDetailModalProps> = ({
 
                             {isFullCifra ? (
                               <div className="bg-surface p-3 rounded-xl border border-line/80 max-h-60 overflow-y-auto">
-                                <ChordViewer text={n.Observacao} semitones={semitones} />
+                                <ChordViewer text={n.Observacao} semitones={semitones} flats={usaBemol(currentVersao.Tom, currentVersao.Modo, semitones)} />
                               </div>
                             ) : (
                               <p className="text-fg-soft leading-relaxed font-sans">

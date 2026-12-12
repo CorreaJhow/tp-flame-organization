@@ -61,7 +61,7 @@ export interface Culto extends Auditavel {
   ID: string;
   Data: string; // YYYY-MM-DD THH:mm
   Nome_Evento: string; // ex: "Culto de Domingo - Noite", "Flame Night"
-  Status: 'Agendado' | 'Em Preparação' | 'Realizado' | 'Cancelado';
+  Status: 'Em Preparação' | 'Confirmado' | 'Concluído' | 'Cancelado';
   Observacoes?: string;
 }
 
@@ -104,16 +104,6 @@ export interface LogItem {
   Usuario: string;
   Acao: string;
   Registro_Afetado: string;
-}
-
-export interface SyncQueueItem {
-  id: string;
-  table: string;
-  action: 'insert' | 'update' | 'delete';
-  data: any;
-  timestamp: number;
-  /** Tentativas de envio que falharam. O item permanece na fila ate confirmar. */
-  attempts?: number;
 }
 
 export type ViewTab = 'inicio' | 'biblioteca' | 'cultos' | 'mais' | 'integrantes' | 'historico' | 'admin';

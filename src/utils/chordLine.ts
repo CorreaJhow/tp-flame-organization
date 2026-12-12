@@ -41,7 +41,8 @@ export function classifyLine(line: string): LineClassification {
   if (trimmed.startsWith('//') || trimmed.startsWith('* ')) return { kind: 'comment' };
 
   const tokens = trimmed.split(/\s+/);
-  const chordCount = tokens.filter(isChord).length;
+  // Numa linha solta, acorde começa com maiúscula: "e" e "a" são palavras.
+  const chordCount = tokens.filter((t) => /^[A-G]/.test(t) && isChord(t)).length;
   if (chordCount / tokens.length >= 0.6) return { kind: 'chords' };
 
   if (tokens.every((t) => t.startsWith('[') && t.endsWith(']') && isChord(t.slice(1, -1)))) {

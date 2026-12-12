@@ -8,23 +8,27 @@ export interface NovidadeItem {
 }
 
 export const NOVIDADES: { id: string; itens: NovidadeItem[] } = {
-  id: '2026-11-tema-e-tom-do-culto',
+  id: '2026-12-palco-e-offline',
   itens: [
     {
-      titulo: 'Tema claro e escuro',
-      texto: 'Toque no sol/lua no topo da tela (ou em Mais > Aparência, ou dentro do Modo Palco) para trocar. O escuro continua sendo o padrão.'
+      titulo: 'Voltar não sai mais do app',
+      texto: 'No Modo Palco, o botão voltar do celular fecha o palco.'
     },
     {
-      titulo: 'Tom de cada culto',
-      texto: 'No card da música, em Cultos, escolha o "Tom do culto". A música continua salva no tom original e o Modo Palco já abre no tom escolhido.'
+      titulo: 'Funciona melhor sem internet',
+      texto: 'Com sinal fraco, o app abre pelo que já está salvo no aparelho.'
     },
     {
-      titulo: 'Músicas em ordem A–Z com busca',
-      texto: 'Na Biblioteca e ao adicionar música ao culto, a busca acha pelo nome, artista ou por um trecho da letra.'
+      titulo: 'Cifra no lugar certo',
+      texto: 'Acordes alinhados com a letra e tons com bemol escritos como bemol.'
     },
     {
-      titulo: 'Última vez tocada',
-      texto: 'Agora vale para a música inteira, em qualquer versão ou tom. Duplicar uma versão não zera mais essa informação.'
+      titulo: 'Culto cancelado',
+      texto: 'Agora dá para marcar um culto como Cancelado. Ele deixa de aparecer como próximo culto.'
+    },
+    {
+      titulo: 'Aviso quando não salvar',
+      texto: 'Se a nuvem recusar uma gravação, aparece um aviso na tela.'
     }
   ]
 };

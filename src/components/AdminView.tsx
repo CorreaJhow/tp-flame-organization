@@ -1,13 +1,9 @@
 import React, { useState } from 'react';
 import {
-  Lock,
   LogOut,
   ShieldCheck,
   HardDrive,
   CheckCircle2,
-  Eye,
-  EyeOff,
-  ChevronRight,
   ArrowLeft,
   RefreshCw,
   UserCircle2
@@ -36,10 +32,6 @@ export const AdminView: React.FC<AdminViewProps> = ({
 }) => {
   const { showToast } = useToast();
   const { user, signOut, linkPasswordToAccount, hasPasswordProvider } = useAuth();
-  const [isLoggedIn, setIsLoggedIn] = useState(() => storage.isAdminLoggedIn());
-  const [passwordInput, setPasswordInput] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [loginError, setLoginError] = useState('');
   const [isSyncing, setIsSyncing] = useState(false);
 
   // Adicionar e-mail/senha numa conta que hoje só entra por Google
@@ -66,36 +58,6 @@ export const AdminView: React.FC<AdminViewProps> = ({
     }
   };
 
-  // Change password state
-  const [newPassword, setNewPassword] = useState('');
-  const [changePassSuccess, setChangePassSuccess] = useState(false);
-
-  const handleLogin = (e: React.FormEvent) => {
-    e.preventDefault();
-    const success = storage.loginAdmin(passwordInput);
-    if (success) {
-      setIsLoggedIn(true);
-      setLoginError('');
-      setPasswordInput('');
-    } else {
-      setLoginError('Senha incorreta. Tente novamente.');
-    }
-  };
-
-  const handleLogout = () => {
-    storage.logoutAdmin();
-    setIsLoggedIn(false);
-  };
-
-  const handleChangePassword = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newPassword.trim()) return;
-    storage.setAdminPassword(newPassword.trim());
-    setChangePassSuccess(true);
-    setNewPassword('');
-    setTimeout(() => setChangePassSuccess(false), 3000);
-  };
-
   const handleCheckConnection = async () => {
     setIsSyncing(true);
     const res = await storage.syncWithGas();
@@ -108,80 +70,6 @@ export const AdminView: React.FC<AdminViewProps> = ({
     onDataChanged();
   };
 
-  // If not logged in, render Admin Login Card
-  if (!isLoggedIn) {
-    return (
-      <div className="max-w-md mx-auto py-8 px-4 space-y-4">
-        {onNavigate && (
-          <button
-            onClick={() => onNavigate('mais')}
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-ink hover:underline bg-surface border border-line/80 px-3 py-2 rounded-xl transition-all active:scale-95"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>Voltar para Mais</span>
-          </button>
-        )}
-
-        <div className="bg-surface border border-line rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6 text-center relative overflow-hidden">
-          <div className="absolute top-0 left-0 right-0 h-1 bg-brand" />
-
-          <div className="w-16 h-16 rounded-2xl bg-brand/10 text-brand-ink border border-brand/20 flex items-center justify-center mx-auto shadow-inner">
-            <Lock className="w-8 h-8" />
-          </div>
-
-          <div>
-            <h2 className="text-xl font-bold text-fg mb-1">
-              Área do Administrador
-            </h2>
-            <p className="text-xs text-fg-muted">
-              Digite a senha de administrador para ver as opções avançadas
-            </p>
-          </div>
-
-          <form onSubmit={handleLogin} className="space-y-4 text-left">
-            <div>
-              <label className="text-xs font-semibold text-fg-soft block mb-1.5">
-                Senha do Administrador
-              </label>
-              <div className="relative">
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  value={passwordInput}
-                  onChange={(e) => setPasswordInput(e.target.value)}
-                  placeholder="Digite sua senha..."
-                  className="w-full bg-canvas border border-line rounded-xl px-3.5 py-3 text-sm text-fg placeholder-fg-subtle focus:outline-none focus:border-brand transition-colors pr-10"
-                  autoFocus
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-fg-muted hover:text-fg-2"
-                >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-            </div>
-
-            {loginError && (
-              <p className="text-xs text-red-400 font-medium bg-red-950/40 border border-red-500/30 p-2.5 rounded-xl text-center">
-                {loginError}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              className="w-full py-3 px-4 rounded-xl bg-brand hover:bg-brand-hover text-slate-950 font-black text-sm shadow-lg flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer"
-            >
-              <span>Entrar na Administração</span>
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          </form>
-        </div>
-      </div>
-    );
-  }
-
-  // Admin Dashboard (Authenticated)
   return (
     <div className="space-y-6 pb-28">
       {onNavigate && (
@@ -202,21 +90,13 @@ export const AdminView: React.FC<AdminViewProps> = ({
           </div>
           <div>
             <h2 className="text-lg font-extrabold text-fg leading-tight">
-              Painel do Administrador
+              Painel de Administração
             </h2>
             <p className="text-xs text-fg-muted">
               Configurações e status do sistema
             </p>
           </div>
         </div>
-
-        <button
-          onClick={handleLogout}
-          className="py-2 px-3.5 rounded-xl bg-surface-hover hover:bg-red-950/60 text-fg-soft hover:text-red-400 border border-line text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
-        >
-          <LogOut className="w-3.5 h-3.5" />
-          <span>Sair da Administração</span>
-        </button>
       </div>
 
       {/* Conta Google conectada */}
@@ -272,36 +152,6 @@ export const AdminView: React.FC<AdminViewProps> = ({
           )}
         </section>
       )}
-
-      {/* Change Admin Password */}
-      <section className="bg-surface border border-line/80 rounded-3xl p-5 shadow-lg space-y-3">
-        <h3 className="text-sm font-bold text-fg flex items-center gap-2">
-          <Lock className="w-4 h-4 text-brand-ink" />
-          Alterar Senha de Administrador
-        </h3>
-
-        <form onSubmit={handleChangePassword} className="flex gap-2">
-          <input
-            type="password"
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            placeholder="Nova senha do admin..."
-            className="flex-1 bg-canvas border border-line rounded-xl px-3 py-2 text-xs text-fg focus:outline-none focus:border-brand"
-          />
-          <button
-            type="submit"
-            className="py-2 px-4 rounded-xl bg-surface-hover border border-line-strong hover:border-brand text-fg font-bold text-xs cursor-pointer"
-          >
-            Atualizar
-          </button>
-        </form>
-
-        {changePassSuccess && (
-          <p className="text-xs text-emerald-400 font-bold flex items-center gap-1">
-            <CheckCircle2 className="w-3.5 h-3.5" /> Senha atualizada!
-          </p>
-        )}
-      </section>
 
       {/* Database Status */}
       <section className="bg-surface border border-line/80 rounded-3xl p-5 shadow-lg space-y-4">

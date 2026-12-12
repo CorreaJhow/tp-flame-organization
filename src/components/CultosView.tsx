@@ -19,10 +19,10 @@ import {
   ExternalLink,
   AlertTriangle
 } from 'lucide-react';
-import { Culto, RepertorioItem, Versao, Musica } from '../types';
+import { Culto, RepertorioItem, Versao, Musica, ViewTab } from '../types';
 import { storage } from '../services/storage';
 import { getLastPlayedInfo } from '../utils/songHistory';
-import { sortCultos } from '../utils/cultoOrder';
+import { sortCultos, normalizarStatus, paraCampoDataHora } from '../utils/cultoOrder';
 import { matchMusica, sortMusicasAZ } from '../utils/songSearch';
 import { ConfirmModal } from './ConfirmModal';
 import { useToast } from '../context/ToastContext';
@@ -36,7 +36,7 @@ interface CultosViewProps {
   onOpenNewCultoModal: () => void;
   onDataChanged: () => void;
   onSelectSong?: (musica: Musica, ctx?: { versaoId: string; tom?: string }) => void;
-  onNavigate?: (tab: string) => void;
+  onNavigate?: (tab: ViewTab) => void;
 }
 
 export const CultosView: React.FC<CultosViewProps> = ({
@@ -75,7 +75,7 @@ export const CultosView: React.FC<CultosViewProps> = ({
   const [showEditCultoModal, setShowEditCultoModal] = useState(false);
   const [editCultoName, setEditCultoName] = useState('');
   const [editCultoData, setEditCultoData] = useState('');
-  const [editCultoStatus, setEditCultoStatus] = useState<'Confirmado' | 'Planejamento' | 'Concluído'>('Confirmado');
+  const [editCultoStatus, setEditCultoStatus] = useState<Culto['Status']>('Em Preparação');
   const [editCultoObs, setEditCultoObs] = useState('');
 
   // Helper to format date into rich display parts
@@ -166,8 +166,8 @@ export const CultosView: React.FC<CultosViewProps> = ({
 
   const handleOpenEditModal = (culto: Culto) => {
     setEditCultoName(culto.Nome_Evento);
-    setEditCultoData(culto.Data || '');
-    setEditCultoStatus(culto.Status || 'Confirmado');
+    setEditCultoData(paraCampoDataHora(culto.Data));
+    setEditCultoStatus(normalizarStatus(culto.Status));
     setEditCultoObs(culto.Observacoes || '');
     setShowEditCultoModal(true);
   };
@@ -424,7 +424,7 @@ export const CultosView: React.FC<CultosViewProps> = ({
                           : 'bg-teal-950/60 text-teal-400 border-teal-500/30'
                       }`}
                     >
-                      {currentCulto.Status || 'Confirmado'}
+                      {currentCulto.Status || 'Em Preparação'}
                     </span>
 
                     <button
@@ -700,7 +700,7 @@ export const CultosView: React.FC<CultosViewProps> = ({
                               : 'bg-teal-950/60 text-teal-400 border-teal-500/30'
                           }`}
                         >
-                          {culto.Status || 'Confirmado'}
+                          {culto.Status || 'Em Preparação'}
                         </span>
                       </div>
 
@@ -818,9 +818,10 @@ export const CultosView: React.FC<CultosViewProps> = ({
                   onChange={(e) => setEditCultoStatus(e.target.value as any)}
                   className="w-full bg-canvas border border-line rounded-xl p-3 text-xs text-fg focus:outline-none focus:border-brand"
                 >
+                  <option value="Em Preparação">Em Preparação</option>
                   <option value="Confirmado">Confirmado</option>
-                  <option value="Planejamento">Planejamento</option>
                   <option value="Concluído">Concluído</option>
+                  <option value="Cancelado">Cancelado</option>
                 </select>
               </div>
 
