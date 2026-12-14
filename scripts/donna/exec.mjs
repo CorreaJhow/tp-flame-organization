@@ -1,0 +1,23 @@
+// uso: SAVE=1 node exec.mjs "<música>" <AAAA-MM-DD> [tom-sem-m|""] [obs]  -> registra execução (Histórico da música). Sem SAVE = teste a seco. Fecha a aba.
+const [,, nome, data, tom = '', obs = ''] = process.argv;
+const t = await (await fetch('http://127.0.0.1:9222/json/new?' + encodeURI('https://tp-flame-organization.vercel.app'), { method: 'PUT' })).json();
+const ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r);
+await new Promise(r => setTimeout(r, 7000));
+const expr = `(async()=>{const sl=ms=>new Promise(r=>setTimeout(r,ms));
+const setv=(el,v)=>{const p=el.tagName==='SELECT'?HTMLSelectElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(p,'value').set.call(el,v);el.dispatchEvent(new Event(el.tagName==='SELECT'?'change':'input',{bubbles:true}));};
+[...document.querySelectorAll('button,a')].find(e=>/^\s*Biblioteca\s*\d*\s*$/.test(e.innerText||'')).click();await sl(1500);
+const card=[...document.querySelectorAll('h3,h4,p,span,div')].filter(e=>e.children.length===0&&e.innerText.trim()===${JSON.stringify(nome)})[0];
+if(!card) return 'CARD NAO ACHADO';card.click();await sl(1500);
+[...document.querySelectorAll('button')].find(e=>/Registrar execução/.test(e.innerText)).click();await sl(800);
+const form=document.querySelector('input[type=date]').closest('form');
+setv(form.querySelector('input[type=date]'),${JSON.stringify(data)});
+if(${JSON.stringify(tom)}) setv(form.querySelector('select'),${JSON.stringify(tom)});
+if(${JSON.stringify(obs)}) setv(form.querySelector('input[placeholder^="Observação"]'),${JSON.stringify(obs)});
+await sl(300);
+const resumo=form.querySelector('input[type=date]').value+' | tom='+form.querySelector('select').selectedOptions[0].innerText;
+if(!${process.env.SAVE === '1'}) return 'DRY '+resumo;
+[...form.querySelectorAll('button')].find(e=>/Salvar/.test(e.innerText)).click();await sl(2500);
+return 'SALVO '+resumo+' || hist='+window.storage.getHistorico().filter(h=>!h.Excluido_Em).length;})()`;
+ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: expr, returnByValue: true, awaitPromise: true } }));
+await new Promise(r => ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id === 1) { console.log(m.result?.result?.value ?? JSON.stringify(m).slice(0, 400)); r(); } });
+await fetch('http://127.0.0.1:9222/json/close/' + t.id); process.exit(0);
