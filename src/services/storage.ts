@@ -762,7 +762,7 @@ export const storage = new StorageService();
 
 /**
  * Expõe o singleton em `window.storage` — só pra depuração/leitura pontual
- * via console do navegador (ex.: a skill `/donna` gerando relatório com
+ * via console do navegador (ex.: a skill `/tp-flame-employee` gerando relatório com
  * `window.storage.getMusicas()` depois de logada no app de verdade).
  *
  * Não é uma exposição nova de dado: quem já está autenticado no app já tem

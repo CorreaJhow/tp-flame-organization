@@ -1,4 +1,4 @@
-# Scripts da Donna (via Opera já logado)
+# Scripts do tp-flame-employee (via Opera já logado)
 
 Pré-requisito: Opera GX fechado e reaberto com `--remote-debugging-port=9222`, logado no TP Flame. Ao terminar, avisar o Jhow pra reabrir o Opera normal.
 

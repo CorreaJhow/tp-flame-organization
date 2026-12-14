@@ -34,7 +34,7 @@ interface AuthContextValue {
    * entra por Google — o mesmo usuário (mesmo UID) passa a aceitar os dois
    * caminhos. Existe pra contas compartilhadas (ex.: a conta da banda no
    * Google) que precisam de um login alternativo pra alguém sem acesso à
-   * senha do Google — como a skill /donna, que não deve nunca usar
+   * senha do Google — como a skill /tp-flame-employee, que não deve nunca usar
    * credencial de conta Google de verdade.
    */
   linkPasswordToAccount: (password: string) => Promise<void>;
